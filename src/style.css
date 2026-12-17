@@ -359,6 +359,14 @@ button.tpill.yes { cursor: pointer; background: var(--ok); color: #062814; anima
 .seg button.on { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--gold); }
 .opts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
 .opts label { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+/* board picker: a row in the menu and lobby, and a bar over the full board when looking at it */
+.boardpick { display: flex; align-items: center; gap: 6px; margin-top: 14px; padding: 9px 10px 9px 12px; border-radius: 12px; background: #0f1922; border: 1px solid var(--line); }
+.bp-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.boardpick .btn.sm, .peekbar .btn.sm { padding: 6px 10px; font-size: 13px; }
+#modal.peek { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; place-items: end center; pointer-events: none; padding-bottom: 14px; }
+#modal.peek .mbox { pointer-events: auto; width: min(880px, 100%); padding: 12px 14px; }
+.peekbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.peekbar .bank { padding: 0; }
 select { background: #0f1922; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
 .roomcode { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; margin-top: 10px; background: #101a23; border: 1px dashed var(--gold); border-radius: 12px; }
 .roomcode .lbl { margin: 0 0 2px; }

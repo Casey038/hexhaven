@@ -48,6 +48,7 @@ function hostCreate(name, n, vp, speed) {
   NET.role = 'host'; NET.seat = 0; NET.name = cleanName(name); NET.status = 'connecting';
   NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }] };
   while (NET.lobby.seats.length < MAX_PLAYERS) NET.lobby.seats.push({ kind: 'open' });
+  NET.lobby.board = boardChoice(kindFor(n)); // the board picked in the menu; the host can change it in the lobby
   openHostPeer(newCode());
 }
 
@@ -136,7 +137,8 @@ function hostOnClose(conn) {
 
 function publicLobby() {
   const L = NET.lobby;
-  return { n: L.n, vp: L.vp, code: NET.code, seats: L.seats.map(s => ({ kind: s.kind, name: s.name || '' })) };
+  const board = L.board ? { i: L.board.i, score: L.board.score, pips: L.board.pips, code: encodeLayout(L.board.L) } : null;
+  return { n: L.n, vp: L.vp, code: NET.code, seats: L.seats.map(s => ({ kind: s.kind, name: s.name || '' })), board };
 }
 function broadcastLobby() { NET.conns.forEach(c => { if (c.open) c.send({ t: 'lobby', lobby: publicLobby(), seat: c.seat }); }); }
 
@@ -148,7 +150,7 @@ function hostStart() {
     if (s.kind === 'host' || s.kind === 'remote') return { name: s.name, bot: false, color: i };
     return { name: bots.shift() || 'Bot ' + (i + 1), bot: true, color: i };
   });
-  newGame({ vpTarget: L.vp, speed: L.speed, players });
+  newGame({ vpTarget: L.vp, speed: L.speed, players, layout: L.board && L.board.L });
   L.seats.slice(0, L.n).forEach((s, i) => { if (s.token) { G.players[i].token = s.token; G.players[i].remote = s.kind === 'remote'; } });
   G.net = { code: NET.code };
   NET.started = true;
@@ -205,10 +207,17 @@ function clientJoin(name, code) {
 }
 
 // The connection to the host never formed or broke before the host answered.
+// Says which step failed, so a friend can tell the host what is going on.
 function joinFailed(msg) {
   if (NET.role !== 'client' || NET.status === 'error') return;
   NET.status = 'error';
-  NET.error = msg || CANT_REACH;
+  if (msg) NET.error = msg;
+  else if (!NET.peer || !NET.peer.open) NET.error = 'Could not reach the matchmaking server, so your network may be blocking it. Try another wifi or a phone hotspot, or turn off your VPN. (Step that failed: matchmaking.)';
+  else {
+    const pc = NET.conn && NET.conn.peerConnection;
+    const ice = pc ? pc.iceConnectionState : 'none';
+    NET.error = CANT_REACH + ` (Step that failed: direct connection, state ${ice}. Relay: ${TURN_SERVERS.length || new URLSearchParams(location.search).get('turn') ? 'on' : 'not set up'}.)`;
+  }
   refresh();
 }
 
@@ -234,7 +243,14 @@ function clientOnData(d) {
     NET.status = 'error'; NET.error = String(d.why || 'The host turned the request down.'); clearTimeout(NET.joinTimer);
     if (!NET.started) NET.lobby = null; // show the reason instead of a lobby you are no longer in
   }
-  else if (d.t === 'lobby') { NET.lobby = d.lobby; NET.seat = d.seat; if (!NET.started) UI.modal = 'lobby'; }
+  else if (d.t === 'lobby') {
+    NET.lobby = d.lobby; NET.seat = d.seat;
+    if (!NET.started) {
+      if (UI.modal !== 'peek') UI.modal = 'lobby';
+      const b = d.lobby && d.lobby.board;
+      if (b && b.code !== UI.lobbyCode) { UI.lobbyCode = b.code; lobbyPreview(d.lobby, decodeLayout(b.code)); } // show the host's pick
+    }
+  }
   else if (d.t === 'state') {
     if (!NET.started) { UI.lastRollSeq = null; UI.prevHand = null; UI.prevDev = null; UI.known = null; }
     NET.started = true;

@@ -303,7 +303,7 @@ function playerCard(p, vw) {
   const reveal = p.id === vw || G.phase === 'over';
   const pub = publicVP(p.id), hid = reveal ? hiddenVP(p.id) : 0;
   const n = cardCount(p);
-  const isCur = p.id === G.cur && G.phase !== 'over';
+  const isCur = p.id === G.cur && G.phase !== 'over' && !UI.preview;
   const tags = [
     p.bot && !p.botCover ? '<span class="tag">BOT</span>' : '',
     p.botCover ? '<span class="tag">BOT COVERING</span>' : '',
@@ -369,6 +369,7 @@ function renderBank() {
 
 /* ---------- top bar ---------- */
 function statusText() {
+  if (UI.preview) return UI.modal === 'peek' ? 'Choosing a board' : 'Set up a game';
   if (G.phase === 'over') return `${pname(G.winner)} ${isYou(G.winner) ? 'win' : 'wins'} the game!`;
   if (G.stage === 'discard') return `A 7! Waiting for ${Object.keys(G.pendingDiscards).map(Number).map(pname).join(', ')} to discard`;
   if (G.offer) return `${pname(G.offer.from)} is offering a trade`;
@@ -608,7 +609,7 @@ function forcedModal() {
   return null;
 }
 function currentModal() {
-  if (['newgame', 'rules', 'lobby', 'resume'].includes(UI.modal)) return UI.modal;
+  if (['newgame', 'rules', 'lobby', 'resume', 'peek'].includes(UI.modal)) return UI.modal;
   return forcedModal() || UI.modal;
 }
 function modalKey(type) {
@@ -640,7 +641,7 @@ function renderModal(force) {
   UI.modalKey = key;
   const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.field : null;
   const scroll = m.firstElementChild ? m.firstElementChild.scrollTop : 0;
-  m.className = type === 'pass' ? 'opaque' : (UI.preview || type === 'lobby') ? 'deep' : '';
+  m.className = type === 'pass' ? 'opaque' : type === 'peek' ? 'peek' : (UI.preview || type === 'lobby') ? 'deep' : '';
   m.innerHTML = `<div class="mbox m-${type} ${opening ? 'anim' : ''}" role="dialog">${MODALS[type]()}</div>`;
   if (!opening) m.firstElementChild.scrollTop = scroll;
   if (focused) { const f = m.querySelector(`[data-field="${focused}"]`); if (f) { f.focus(); const v = f.value; f.value = ''; f.value = v; } }
@@ -728,11 +729,11 @@ const MODALS = {
         <span class="dot" style="background:${SEAT_COLORS[i].main}"></span>
         <input data-field="seat${i}" value="${esc(seat.name)}" maxlength="16" aria-label="Seat ${i + 1} name">
         ${seg('seatType', seat.bot ? 1 : 0, [[0, 'Human'], [1, 'Bot']], `data-i="${i}"`)}</div>`).join('');
-      body = `${common}<div class="seats">${rows}</div>
+      body = `${common}${boardRow(boardChoice(kindFor(s.n)), true)}<div class="seats">${rows}</div>
         <p class="muted xs">Everyone plays on this screen. With two or more humans, hands stay hidden between turns.</p>
         ${foot('<button class="btn primary" data-act="start">Start game</button>')}`;
     } else if (tab === 'host') {
-      body = `<div class="field"><span>Your name</span><input data-field="hostName" value="${esc(s.hostName || '')}" maxlength="16" placeholder="JohnCatan"></div>${common}
+      body = `<div class="field"><span>Your name</span><input data-field="hostName" value="${esc(s.hostName || '')}" maxlength="16" placeholder="JohnCatan"></div>${common}${boardRow(boardChoice(kindFor(s.n)), true)}
         <p class="muted xs">You get a 5-letter room code to share. Friends open this same file on their own computer, choose <b>Join online</b>, and enter it. Empty seats are played by bots. Your computer runs the game, so keep this tab open.</p>
         ${foot('<button class="btn primary" data-act="host">Create room</button>')}`;
     } else {
@@ -770,9 +771,25 @@ const MODALS = {
         ${host ? `<div class="rc-btns">${inviteLink(L.code || NET.code) ? `<button class="btn primary" data-act="copyInvite">${icon('link')}Copy invite link</button>` : ''}<button class="btn" data-act="copyCode">${icon('copy')}Copy code</button></div>` : ''}</div>
       <p class="muted xs">${host ? (inviteLink(L.code || NET.code) ? 'Text the invite link to your friends. It opens the game with this room already filled in.' : 'Share the code. Friends open this file, choose Join online, and type it in. Invite links work once the game is on a website.') : 'You are in. The host picks when to start.'}</p>
       <div class="statusline">${st}</div>
+      ${L.board ? boardRow({ kind: kindFor(L.n), ...L.board }, host) : ''}
       ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, PLAYER_OPTS)}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
       <div class="seats">${rows}</div>
       <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : lost ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
+  },
+  // The board in full, with the menu out of the way. The chooser can keep flipping boards here.
+  peek() {
+    let b, can;
+    if (UI.peekFrom === 'lobby') {
+      const L = NET.role === 'host' ? publicLobby() : NET.lobby;
+      b = L && L.board ? { kind: kindFor(L.n), ...L.board } : null;
+      can = NET.role === 'host';
+    } else { b = boardChoice(kindFor(UI.setup.n)); can = true; }
+    if (!b) return '<div class="mfoot"><button class="btn primary" data-act="peekBack">Back</button></div>';
+    const ctl = can ? `<button class="btn sm" data-act="board" data-how="prev" title="Previous board">&lsaquo;</button>
+      <button class="btn sm" data-act="board" data-how="next" title="Next board">&rsaquo;</button>
+      <button class="btn sm" data-act="board" data-how="shuffle">${icon('dice')}Shuffle</button>` : '';
+    return `<div class="peekbar"><div class="bp-txt"><b>${boardLabel(b)}</b><span class="muted xs">Fairness ${b.score} of 100. Dice odds per resource:</span></div>
+      <div class="bank">${pipsLine(b)}</div><span class="grow"></span>${ctl}<button class="btn primary" data-act="peekBack">Back</button></div>`;
   },
   resume() {
     return `<h2>Resume your online game?</h2>
@@ -879,9 +896,43 @@ function loadSetup() {
   if (!s || !Array.isArray(s.seats) || s.seats.length < 4) return d;
   return { ...d, ...s, n: Math.min(MAX_PLAYERS, Math.max(3, +s.n || 4)), seats: d.seats.map((x, i) => s.seats[i] || x) };
 }
+/* ---------- board picker: the 50 fairest boards per size, or a shuffle ---------- */
+function kindFor(n) { return n >= 5 ? 'big' : 'std'; }
+function presetEntry(kind, i) { return { kind, ...presets(kind)[i] }; }
+function boardChoice(kind) {
+  UI.board = UI.board || {};
+  if (!UI.board[kind]) UI.board[kind] = presetEntry(kind, randInt(10)); // start on one of the ten fairest
+  return UI.board[kind];
+}
+function stepBoard(kind, how) {
+  const n = presets(kind).length, cur = boardChoice(kind).i;
+  let j = how === 'next' ? (cur + 1) % n : how === 'prev' ? (cur - 1 + n) % n : cur;
+  if (how === 'shuffle') do j = randInt(n); while (j === cur && n > 1);
+  UI.board[kind] = presetEntry(kind, j);
+  return UI.board[kind];
+}
+function boardLabel(b) { return `Top board #${b.i + 1} of ${presets(b.kind).length}`; }
+function pipsLine(b) { return RES.map(r => `<span class="chip" title="${RES_NAME[r]}: total dice odds">${icon(r)}<b>${b.pips[r]}</b></span>`).join(''); }
+// The picker row. Whoever chooses (you on this computer, or the host online) gets the buttons.
+function boardRow(b, canChange) {
+  const ctl = canChange ? `<button class="btn sm" data-act="board" data-how="prev" title="Previous board">&lsaquo;</button>
+    <button class="btn sm" data-act="board" data-how="next" title="Next board">&rsaquo;</button>
+    <button class="btn sm" data-act="board" data-how="shuffle">${icon('dice')}Shuffle</button>` : '';
+  return `<div class="boardpick"><div class="bp-txt"><b>${boardLabel(b)}</b><span class="muted xs">Fairness ${b.score} of 100</span></div>
+    <span class="grow"></span>${ctl}<button class="btn sm primary" data-act="boardPeek">Look at it</button></div>`;
+}
+// Show a chosen board behind the menu (preview mode only, so a game in progress is never replaced).
+function previewBoard() { if (UI.preview) { newGame(cfgFromSetup(UI.setup)); renderStatic(); } }
+// Online lobby: everyone sees the board the host has picked, behind the lobby and in Look at it.
+function lobbyPreview(L, layout) {
+  if (!UI.preview) return;
+  newGame({ vpTarget: L.vp, players: Array.from({ length: L.n }, (_, i) => ({ name: (L.seats[i] && L.seats[i].name) || 'Open seat', bot: true, color: i })), layout });
+  renderStatic();
+}
+
 function cfgFromSetup(s) {
   return {
-    vpTarget: s.vp, speed: s.speed,
+    vpTarget: s.vp, speed: s.speed, layout: boardChoice(kindFor(s.n)).L,
     players: s.seats.slice(0, s.n).map((x, i) => ({ name: (x.name || '').trim() || (x.bot ? 'Bot ' + (i + 1) : 'Player ' + (i + 1)), bot: x.bot, color: i })),
   };
 }
@@ -967,11 +1018,26 @@ const ACTS = {
   offerYes() { act('answerOffer', true); },
   offerNo() { act('answerOffer', false); },
   cover(t) { const p = G.players[+t.dataset.p]; if (p && p.away) { p.bot = true; p.botCover = true; log(`A bot is playing for {p${p.id}} until they return.`); render(true); } },
+  // board picker
+  board(t) {
+    const how = t.dataset.how;
+    if (NET.role === 'host' && NET.lobby && !NET.started) {
+      NET.lobby.board = stepBoard(kindFor(NET.lobby.n), how);
+      lobbyPreview(NET.lobby, NET.lobby.board.L);
+      broadcastLobby();
+    } else {
+      stepBoard(kindFor(UI.setup.n), how);
+      previewBoard();
+    }
+    render(true);
+  },
+  boardPeek() { UI.peekFrom = UI.modal; UI.modal = 'peek'; render(true); },
+  peekBack() { UI.modal = UI.peekFrom || 'newgame'; render(true); },
   // menu
   menuTab(t) { UI.menuTab = t.dataset.t; render(true); },
   setN(t) {
     UI.setup.n = +t.dataset.v;
-    if (UI.preview) newGame(cfgFromSetup(UI.setup)); // show the island size behind the menu
+    if (UI.preview) newGame(cfgFromSetup(UI.setup)); // show the chosen island behind the menu
     render(true);
   },
   seatType(t) { UI.setup.seats[+t.dataset.i].bot = t.dataset.v === '1'; render(true); },
@@ -1013,6 +1079,8 @@ const ACTS = {
   lobbyN(t) {
     const L = NET.lobby;
     L.n = +t.dataset.v;
+    // A size change can switch between the standard and the big island.
+    if (!L.board || L.board.kind !== kindFor(L.n)) { L.board = boardChoice(kindFor(L.n)); lobbyPreview(L, L.board.L); }
     // Anyone sitting in a seat that no longer exists is told why and let go.
     for (let i = L.n; i < L.seats.length; i++) {
       if (L.seats[i].kind !== 'remote') continue;
@@ -1093,6 +1161,7 @@ function bindEvents() {
     if (k === 'escape') {
       if (UI.mode) { UI.mode = null; render(); }
       else if (UI.tradeOpen && !currentModal()) { UI.tradeOpen = false; render(); }
+      else if (UI.modal === 'peek') ACTS.peekBack();
       else if (['dev', 'rules'].includes(UI.modal) || (UI.modal === 'newgame' && G && !UI.preview)) { UI.modal = null; render(true); }
     } else if (k === 'f') ACTS.fullscreen();
     else if (currentModal()) return;

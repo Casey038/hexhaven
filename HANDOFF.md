@@ -15,6 +15,10 @@ Hexhaven is a finished, playable game in one file. What it does today:
 - **Bots** that place well, trade with the bank and with players, move the robber toward the leader, and play development cards.
 - **Autosave.** Refreshing the page resumes the game. A host who refreshes can reopen the same room.
 - **Keys:** R roll, E end turn (or Done in the build phase), T trade, F full screen, Esc cancel.
+- **Board picker** (added December 16, 2026). Every board follows tournament-style rules: no 6 or 8 touching another 6 or 8, no 2 or 12 touching another 2 or 12, no matching numbers side by side, and no identical terrain sharing an edge. The 50 fairest of 20,000 generated boards per size ship as presets ("Top board #7 of 50", fairness 0 to 100: dice odds spread evenly across resources, best corners close together, no runaway corner). In the menu and the lobby: arrows to step through them, Shuffle, and Look at it to see the whole board. Friends in the lobby see the host's pick live. No public list of tournament boards exists to copy (the world championship generates its own each round), so Hexhaven ranks its own.
+- **Casino-grade dice.** Dice, shuffles and steals use the browser's cryptographic generator with rejection sampling (no bias). 12 million test rolls passed chi-square checks for each face, two-dice totals and roll-to-roll independence.
+- **Trade answers show at once:** a pop-up tells the offerer the moment someone accepts or declines (about 30 ms on a local network), and the person answering sees their answer immediately.
+- **The host is named JohnCatan** by default (its own field in the Host tab).
 
 ### What has been tested
 
