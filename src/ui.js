@@ -574,6 +574,15 @@ function tradePanelHTML() {
       <button class="btn" data-act="bankDo" ${bank.ok ? '' : 'disabled'}>${icon('bank')}Trade with bank</button>
       <button class="btn primary" data-act="offerPlayers" ${playersOk ? '' : 'disabled'}>${icon('trade')}Offer to players</button></div>`;
 }
+// The moment someone answers your offer, say so in a pop-up (the panel and their card update too).
+function tradeNews(vw) {
+  const t = G.trade, prev = UI.prevResp;
+  UI.prevResp = t ? { id: t.id, resp: { ...t.resp } } : null;
+  if (!t || !prev || prev.id !== t.id || vw !== t.from) return;
+  const news = Object.keys(t.resp).filter(id => prev.resp[id] === 'ask' && t.resp[id] !== 'ask');
+  if (!news.length) return;
+  toast(news.map(id => `${pname(+id)} ${t.resp[id] === 'yes' ? '<b class="ok">accepts</b>' : '<b class="bad">declines</b>'}`).join(' &nbsp; '), 3000);
+}
 function renderTrade() {
   const box = $('#tradePanel');
   const html = tradePanelHTML();
@@ -723,7 +732,7 @@ const MODALS = {
         <p class="muted xs">Everyone plays on this screen. With two or more humans, hands stay hidden between turns.</p>
         ${foot('<button class="btn primary" data-act="start">Start game</button>')}`;
     } else if (tab === 'host') {
-      body = `<div class="field"><span>Your name</span><input data-field="name" value="${esc(s.name)}" maxlength="16"></div>${common}
+      body = `<div class="field"><span>Your name</span><input data-field="hostName" value="${esc(s.hostName || '')}" maxlength="16" placeholder="JohnCatan"></div>${common}
         <p class="muted xs">You get a 5-letter room code to share. Friends open this same file on their own computer, choose <b>Join online</b>, and enter it. Empty seats are played by bots. Your computer runs the game, so keep this tab open.</p>
         ${foot('<button class="btn primary" data-act="host">Create room</button>')}`;
     } else {
@@ -822,6 +831,7 @@ function render(forceModal) {
   renderHand(vw);
   renderActions();
   renderTrade();
+  tradeNews(vw);
   renderModal(forceModal);
   renderHot();
   if (!UI.preview && NET.role !== 'client') store(SAVE_KEY, G);
@@ -859,7 +869,7 @@ function clickEdge(e) {
 
 function defaultSetup() {
   return {
-    n: 4, vp: 10, speed: 'normal', name: 'You', code: '',
+    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan',
     seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
 }
@@ -933,7 +943,12 @@ const ACTS = {
   editOffer() { if (G.trade) { UI.give = { ...G.trade.give }; UI.get = { ...G.trade.get }; } act('cancelTrade'); },
   cancelOffer() { act('cancelTrade'); },
   presp(t) { act('respond', +t.dataset.p, t.dataset.v === '1'); },
-  respond(t) { act('respond', NET.seat, t.dataset.v === '1'); },
+  respond(t) {
+    const yes = t.dataset.v === '1';
+    // Show your answer at once; the host's update follows a moment later and confirms it.
+    if (NET.role === 'client' && G.trade && G.trade.resp[NET.seat] === 'ask') { G.trade.resp[NET.seat] = yes ? 'yes' : 'no'; render(); }
+    act('respond', NET.seat, yes);
+  },
   ptrade(t) { act('execTrade', +t.dataset.p); toast('Trade done', 1400); },
   mono(t) { UI.monoSel = t.dataset.r; render(true); },
   playDev() {
@@ -970,7 +985,7 @@ const ACTS = {
   },
   host() {
     saveSetup();
-    hostCreate(UI.setup.name, UI.setup.n, UI.setup.vp, UI.setup.speed);
+    hostCreate((UI.setup.hostName || '').trim() || 'JohnCatan', UI.setup.n, UI.setup.vp, UI.setup.speed);
     UI.modal = 'lobby';
     render(true);
   },
@@ -1060,7 +1075,8 @@ function bindEvents() {
       if (ev.target.value !== s.code) ev.target.value = s.code;
       const j = $('[data-act=join]');
       if (j) j.disabled = !/^[A-Z0-9]{5}$/.test(s.code) || !(s.name || '').trim();
-    } else if (f === 'vp') s.vp = +v;
+    } else if (f === 'hostName') s.hostName = v;
+    else if (f === 'vp') s.vp = +v;
     else if (f === 'speed') s.speed = v;
     else if (f === 'lobbyVp' && NET.lobby) { NET.lobby.vp = +v; broadcastLobby(); }
   };

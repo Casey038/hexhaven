@@ -52,9 +52,30 @@ const HEX_SIZE = 60;
 const SQ3 = Math.sqrt(3);
 const PIPS = n => (n ? 6 - Math.abs(7 - n) : 0);
 
+/* ---------- Fair randomness ----------
+   Dice, shuffles, steals and who goes first use the browser's cryptographic random generator
+   (crypto.getRandomValues), like a well-made casino die: every outcome equally likely and every
+   roll independent. randInt uses rejection sampling, so there is no modulo bias at all.
+   Math.random is only a fallback for very old browsers. Bots' own tie-breaks still use Math.random. */
+const CRYPTO = typeof crypto !== 'undefined' && crypto && crypto.getRandomValues ? crypto : null;
+const RBUF = new Uint32Array(256);
+let rbi = RBUF.length;
+function rand32() {
+  if (rbi >= RBUF.length) { CRYPTO.getRandomValues(RBUF); rbi = 0; }
+  return RBUF[rbi++];
+}
+function randInt(n) { // uniform integer from 0 to n - 1
+  if (!CRYPTO) return Math.floor(Math.random() * n);
+  const limit = Math.floor(0x100000000 / n) * n; // largest multiple of n below 2^32
+  let x;
+  do x = rand32(); while (x >= limit);
+  return x % n;
+}
+function rollDie() { return 1 + randInt(6); }
+
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randInt(i + 1);
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
@@ -196,7 +217,7 @@ function newGame(cfg) {
   TOPO = TOPOS[kind];
   const board = generateBoard(B);
   const types = shuffle(B.harbors.slice());
-  const first = Math.floor(Math.random() * n);
+  const first = randInt(n);
   const order = [];
   for (let i = 0; i < n; i++) order.push((first + i) % n);
   const deck = [];
@@ -424,8 +445,8 @@ function setupPlaceRoad(e) {
 /* ---------- Dice, production, robber ---------- */
 function rollDice(d1, d2) {
   if (G.phase !== 'main' || G.stage !== 'preroll') return false;
-  d1 = d1 || 1 + Math.floor(Math.random() * 6);
-  d2 = d2 || 1 + Math.floor(Math.random() * 6);
+  d1 = d1 || rollDie();
+  d2 = d2 || rollDie();
   const s = d1 + d2;
   G.dice = [d1, d2];
   G.rolled = true;
@@ -516,7 +537,7 @@ function steal(victim) {
   const pool = [];
   RES.forEach(r => { for (let i = 0; i < vr[r]; i++) pool.push(r); });
   if (pool.length) {
-    const r = pool[Math.floor(Math.random() * pool.length)];
+    const r = pool[randInt(pool.length)];
     vr[r]--;
     G.players[G.cur].res[r]++;
     log(`{p${G.cur}} stole a card from {p${victim}}.`, `{p${G.cur}} stole {r:${r}} from {p${victim}}.`, [G.cur, victim]);

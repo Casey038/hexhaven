@@ -7,7 +7,7 @@ const path = require('path');
 const SRC = path.join(__dirname, '..', 'src');
 const src = fs.readFileSync(path.join(SRC, 'engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(SRC, 'ai.js'), 'utf8') +
   '\n;globalThis.__api = { newGame, botStep, get G() { return G; }, get TOPO() { return TOPO; }, TOPOS, HARBORS, BOARDS, RES, sumRes, totalVP, longestFor, vertexFree };';
-const ctx = { console, Math, Set, Map, JSON, Array, Object };
+const ctx = { console, Math, Set, Map, JSON, Array, Object, Uint32Array, crypto: require('crypto').webcrypto };
 vm.createContext(ctx);
 vm.runInContext(src, ctx);
 const A = ctx.__api;

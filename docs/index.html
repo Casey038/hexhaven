@@ -609,9 +609,30 @@ const HEX_SIZE = 60;
 const SQ3 = Math.sqrt(3);
 const PIPS = n => (n ? 6 - Math.abs(7 - n) : 0);
 
+/* ---------- Fair randomness ----------
+   Dice, shuffles, steals and who goes first use the browser's cryptographic random generator
+   (crypto.getRandomValues), like a well-made casino die: every outcome equally likely and every
+   roll independent. randInt uses rejection sampling, so there is no modulo bias at all.
+   Math.random is only a fallback for very old browsers. Bots' own tie-breaks still use Math.random. */
+const CRYPTO = typeof crypto !== 'undefined' && crypto && crypto.getRandomValues ? crypto : null;
+const RBUF = new Uint32Array(256);
+let rbi = RBUF.length;
+function rand32() {
+  if (rbi >= RBUF.length) { CRYPTO.getRandomValues(RBUF); rbi = 0; }
+  return RBUF[rbi++];
+}
+function randInt(n) { // uniform integer from 0 to n - 1
+  if (!CRYPTO) return Math.floor(Math.random() * n);
+  const limit = Math.floor(0x100000000 / n) * n; // largest multiple of n below 2^32
+  let x;
+  do x = rand32(); while (x >= limit);
+  return x % n;
+}
+function rollDie() { return 1 + randInt(6); }
+
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randInt(i + 1);
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
@@ -753,7 +774,7 @@ function newGame(cfg) {
   TOPO = TOPOS[kind];
   const board = generateBoard(B);
   const types = shuffle(B.harbors.slice());
-  const first = Math.floor(Math.random() * n);
+  const first = randInt(n);
   const order = [];
   for (let i = 0; i < n; i++) order.push((first + i) % n);
   const deck = [];
@@ -981,8 +1002,8 @@ function setupPlaceRoad(e) {
 /* ---------- Dice, production, robber ---------- */
 function rollDice(d1, d2) {
   if (G.phase !== 'main' || G.stage !== 'preroll') return false;
-  d1 = d1 || 1 + Math.floor(Math.random() * 6);
-  d2 = d2 || 1 + Math.floor(Math.random() * 6);
+  d1 = d1 || rollDie();
+  d2 = d2 || rollDie();
   const s = d1 + d2;
   G.dice = [d1, d2];
   G.rolled = true;
@@ -1073,7 +1094,7 @@ function steal(victim) {
   const pool = [];
   RES.forEach(r => { for (let i = 0; i < vr[r]; i++) pool.push(r); });
   if (pool.length) {
-    const r = pool[Math.floor(Math.random() * pool.length)];
+    const r = pool[randInt(pool.length)];
     vr[r]--;
     G.players[G.cur].res[r]++;
     log(`{p${G.cur}} stole a card from {p${victim}}.`, `{p${G.cur}} stole {r:${r}} from {p${victim}}.`, [G.cur, victim]);
@@ -2624,6 +2645,15 @@ function tradePanelHTML() {
       <button class="btn" data-act="bankDo" ${bank.ok ? '' : 'disabled'}>${icon('bank')}Trade with bank</button>
       <button class="btn primary" data-act="offerPlayers" ${playersOk ? '' : 'disabled'}>${icon('trade')}Offer to players</button></div>`;
 }
+// The moment someone answers your offer, say so in a pop-up (the panel and their card update too).
+function tradeNews(vw) {
+  const t = G.trade, prev = UI.prevResp;
+  UI.prevResp = t ? { id: t.id, resp: { ...t.resp } } : null;
+  if (!t || !prev || prev.id !== t.id || vw !== t.from) return;
+  const news = Object.keys(t.resp).filter(id => prev.resp[id] === 'ask' && t.resp[id] !== 'ask');
+  if (!news.length) return;
+  toast(news.map(id => `${pname(+id)} ${t.resp[id] === 'yes' ? '<b class="ok">accepts</b>' : '<b class="bad">declines</b>'}`).join(' &nbsp; '), 3000);
+}
 function renderTrade() {
   const box = $('#tradePanel');
   const html = tradePanelHTML();
@@ -2773,7 +2803,7 @@ const MODALS = {
         <p class="muted xs">Everyone plays on this screen. With two or more humans, hands stay hidden between turns.</p>
         ${foot('<button class="btn primary" data-act="start">Start game</button>')}`;
     } else if (tab === 'host') {
-      body = `<div class="field"><span>Your name</span><input data-field="name" value="${esc(s.name)}" maxlength="16"></div>${common}
+      body = `<div class="field"><span>Your name</span><input data-field="hostName" value="${esc(s.hostName || '')}" maxlength="16" placeholder="JohnCatan"></div>${common}
         <p class="muted xs">You get a 5-letter room code to share. Friends open this same file on their own computer, choose <b>Join online</b>, and enter it. Empty seats are played by bots. Your computer runs the game, so keep this tab open.</p>
         ${foot('<button class="btn primary" data-act="host">Create room</button>')}`;
     } else {
@@ -2872,6 +2902,7 @@ function render(forceModal) {
   renderHand(vw);
   renderActions();
   renderTrade();
+  tradeNews(vw);
   renderModal(forceModal);
   renderHot();
   if (!UI.preview && NET.role !== 'client') store(SAVE_KEY, G);
@@ -2909,7 +2940,7 @@ function clickEdge(e) {
 
 function defaultSetup() {
   return {
-    n: 4, vp: 10, speed: 'normal', name: 'You', code: '',
+    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan',
     seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
 }
@@ -2983,7 +3014,12 @@ const ACTS = {
   editOffer() { if (G.trade) { UI.give = { ...G.trade.give }; UI.get = { ...G.trade.get }; } act('cancelTrade'); },
   cancelOffer() { act('cancelTrade'); },
   presp(t) { act('respond', +t.dataset.p, t.dataset.v === '1'); },
-  respond(t) { act('respond', NET.seat, t.dataset.v === '1'); },
+  respond(t) {
+    const yes = t.dataset.v === '1';
+    // Show your answer at once; the host's update follows a moment later and confirms it.
+    if (NET.role === 'client' && G.trade && G.trade.resp[NET.seat] === 'ask') { G.trade.resp[NET.seat] = yes ? 'yes' : 'no'; render(); }
+    act('respond', NET.seat, yes);
+  },
   ptrade(t) { act('execTrade', +t.dataset.p); toast('Trade done', 1400); },
   mono(t) { UI.monoSel = t.dataset.r; render(true); },
   playDev() {
@@ -3020,7 +3056,7 @@ const ACTS = {
   },
   host() {
     saveSetup();
-    hostCreate(UI.setup.name, UI.setup.n, UI.setup.vp, UI.setup.speed);
+    hostCreate((UI.setup.hostName || '').trim() || 'JohnCatan', UI.setup.n, UI.setup.vp, UI.setup.speed);
     UI.modal = 'lobby';
     render(true);
   },
@@ -3110,7 +3146,8 @@ function bindEvents() {
       if (ev.target.value !== s.code) ev.target.value = s.code;
       const j = $('[data-act=join]');
       if (j) j.disabled = !/^[A-Z0-9]{5}$/.test(s.code) || !(s.name || '').trim();
-    } else if (f === 'vp') s.vp = +v;
+    } else if (f === 'hostName') s.hostName = v;
+    else if (f === 'vp') s.vp = +v;
     else if (f === 'speed') s.speed = v;
     else if (f === 'lobbyVp' && NET.lobby) { NET.lobby.vp = +v; broadcastLobby(); }
   };
