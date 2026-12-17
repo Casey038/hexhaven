@@ -25,6 +25,8 @@ Hexhaven is a finished, playable game in one file. What it does today:
 
 ## Put it online with GitHub Pages (one time)
 
+Done on December 16, 2026. The repo is https://github.com/Casey038/hexhaven and the game is live at https://casey038.github.io/hexhaven/. The steps below are kept for reference.
+
 GitHub Pages is free for public repositories on a free GitHub account. The repo holds nothing secret.
 
 1. Open this folder in VS Code.
@@ -69,7 +71,7 @@ GitHub Pages is free for public repositories on a free GitHub account. The repo 
 
 ## Next steps, in order
 
-1. **Deploy and play one real game** with friends on different networks. Confirm the public matchmaking server connects everyone.
+1. **Play one real game** with friends on different networks. Confirm the public matchmaking server connects everyone.
 2. **Confirm the player count.** Casey mentioned playing with 4 friends. If that is 5 people total, add the 5 to 6 player rules: the larger board, extra pieces and number tokens, and the special build phase between turns.
 3. **Beginner boards and a pre-start shuffle routine** (planned as the next session):
    - the official beginner layout as a preset

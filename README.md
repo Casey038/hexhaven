@@ -2,7 +2,7 @@
 
 Build, trade and settle the island. A browser board game for 3 to 4 players: play against bots, pass one laptop around, or play online with friends on their own computers. No accounts, no ads, no installs.
 
-**Play:** `https://<your-username>.github.io/hexhaven/` (after GitHub Pages is turned on; see HANDOFF.md)
+**Play:** https://casey038.github.io/hexhaven/
 
 ## Playing online with friends
 
