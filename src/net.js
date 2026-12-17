@@ -49,6 +49,7 @@ function hostCreate(name, n, vp, speed) {
   NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }] };
   while (NET.lobby.seats.length < MAX_PLAYERS) NET.lobby.seats.push({ kind: 'open' });
   NET.lobby.board = boardChoice(kindFor(n)); // the board picked in the menu; the host can change it in the lobby
+  NET.lobby.timer = UI.setup.timer !== false;
   openHostPeer(newCode());
 }
 
@@ -138,7 +139,7 @@ function hostOnClose(conn) {
 function publicLobby() {
   const L = NET.lobby;
   const board = L.board ? { i: L.board.i, score: L.board.score, pips: L.board.pips, code: encodeLayout(L.board.L) } : null;
-  return { n: L.n, vp: L.vp, code: NET.code, seats: L.seats.map(s => ({ kind: s.kind, name: s.name || '' })), board };
+  return { n: L.n, vp: L.vp, code: NET.code, seats: L.seats.map(s => ({ kind: s.kind, name: s.name || '' })), board, timer: L.timer !== false };
 }
 function broadcastLobby() { NET.conns.forEach(c => { if (c.open) c.send({ t: 'lobby', lobby: publicLobby(), seat: c.seat }); }); }
 
@@ -150,7 +151,7 @@ function hostStart() {
     if (s.kind === 'host' || s.kind === 'remote') return { name: s.name, bot: false, color: i };
     return { name: bots.shift() || 'Bot ' + (i + 1), bot: true, color: i };
   });
-  newGame({ vpTarget: L.vp, speed: L.speed, players, layout: L.board && L.board.L });
+  newGame({ vpTarget: L.vp, speed: L.speed, players, layout: L.board && L.board.L, timer: L.timer !== false });
   L.seats.slice(0, L.n).forEach((s, i) => { if (s.token) { G.players[i].token = s.token; G.players[i].remote = s.kind === 'remote'; } });
   G.net = { code: NET.code };
   NET.started = true;
@@ -161,6 +162,8 @@ function redact(state, seat) {
   const c = JSON.parse(JSON.stringify(state));
   c.log = c.log.slice(-160).map(e => ({ t: e.p && e.w && e.w.includes(seat) ? e.p : e.t, turn: e.turn }));
   c.devDeck = c.devDeck.map(() => '?');
+  if (c.trade) delete c.trade.lack; // older games stored why someone declined; never send it
+  if (c.timer && c.timer.deadline) c.timer.left = c.timer.deadline - Date.now(); // clocks differ between computers: send time left
   if (c.phase !== 'over') {
     c.players.forEach(p => {
       delete p.token;
@@ -256,6 +259,7 @@ function clientOnData(d) {
     NET.started = true;
     G = d.G;
     syncBoard();
+    UI.clientDeadline = G.timer && G.timer.on && G.timer.left != null ? Date.now() + G.timer.left : null;
     if (UI.modal === 'lobby' || UI.modal === 'newgame') UI.modal = null;
     UI.preview = false;
   }

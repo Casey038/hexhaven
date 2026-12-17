@@ -19,6 +19,9 @@ Hexhaven is a finished, playable game in one file. What it does today:
 - **Casino-grade dice.** Dice, shuffles and steals use the browser's cryptographic generator with rejection sampling (no bias). 12 million test rolls passed chi-square checks for each face, two-dice totals and roll-to-roll independence.
 - **Trade answers show at once:** a pop-up tells the offerer the moment someone accepts or declines (about 30 ms on a local network), and the person answering sees their answer immediately.
 - **The host is named JohnCatan** by default (its own field in the Host tab).
+- **Turn timer** (host switch: menu, lobby, or Timer in the top bar during play; on by default). 1:00 a turn, half that for a build-phase step; each build or completed trade adds 15 seconds. The host's computer keeps the clock and sends friends the time left. When time runs out the game only does what must happen (rolls, moves the robber, discards on a 7, the way a bot would) and ends the turn; it never spends the player's cards. A bot's offer that a person ignores is declined for them.
+- **Private hands in trades.** Nobody sees that someone lacks a resource: people always answer offers themselves, everyone else only sees "Declines", and no reason is stored or sent. Only the person lacking the cards sees "You do not have those cards."
+- **Secret victory points.** Cards show public points to everyone; the owner of Victory Point cards also sees their secret total, for example 5 (6). Everything is revealed when the game ends.
 
 ### What has been tested
 

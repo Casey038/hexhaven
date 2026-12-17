@@ -398,6 +398,7 @@ function newGame(cfg) {
     version: 1,
     board: kind,
     cfg: { vpTarget: cfg.vpTarget || 10, speed: cfg.speed || 'normal' },
+    timer: { on: !!cfg.timer }, // turn timer; the page that runs the game keeps the clock (see ui.js)
     hexes: board.tiles.map((res, i) => ({ res, num: board.nums[i] })),
     harbors: HARBORS[kind].map((e, i) => ({ e, type: types[i] })),
     robber: board.tiles.indexOf('desert'),

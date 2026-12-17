@@ -417,34 +417,29 @@ function proposeTrade(give, get) {
   const pid = G.cur;
   if (G.phase !== 'main' || G.stage !== 'main') return false;
   if (sumRes(give) < 1 || sumRes(get) < 1 || RES.some(r => give[r] && get[r]) || !hasRes(G.players[pid].res, give)) return false;
-  const resp = {}, lack = {};
+  // Hands stay private: people always answer for themselves (so an instant "no" never gives away
+  // what they lack), bots just say yes or no, and no reason is ever recorded or shown to anyone.
+  const resp = {};
   G.players.forEach(o => {
     if (o.id === pid) return;
-    const short = RES.filter(r => get[r] > o.res[r]);
-    if (short.length) { resp[o.id] = 'cant'; lack[o.id] = short; }
-    else if (o.bot) resp[o.id] = botAccepts(o.id, get, give, pid) ? 'yes' : 'no';
-    else resp[o.id] = 'ask';
+    resp[o.id] = o.bot ? (botAccepts(o.id, get, give, pid) ? 'yes' : 'no') : 'ask';
   });
   G.tradeSeq = (G.tradeSeq || 0) + 1;
-  G.trade = { id: G.tradeSeq, from: pid, give, get, resp, lack };
+  G.trade = { id: G.tradeSeq, from: pid, give, get, resp };
   log(`{p${pid}} offered ${resText(give)} for ${resText(get)}`);
-  if (Object.values(resp).every(v => v === 'cant')) log('Nobody has those cards, so the offer is declined.');
   return true;
 }
 function respondTrade(pid, yes) {
   const t = G.trade;
   if (!t || t.from === pid || t.resp[pid] !== 'ask' || G.players[pid].bot) return false;
-  const short = RES.filter(r => t.get[r] > G.players[pid].res[r]);
-  if (yes && short.length) { t.resp[pid] = 'cant'; t.lack = t.lack || {}; t.lack[pid] = short; }
-  else t.resp[pid] = yes ? 'yes' : 'no';
+  // A yes without the cards counts as a plain no.
+  t.resp[pid] = yes && hasRes(G.players[pid].res, t.get) ? 'yes' : 'no';
   return true;
 }
 function executeTrade(pid) {
   const t = G.trade;
   if (!t || t.resp[pid] !== 'yes') return false;
   if (domesticTrade(t.from, pid, t.give, t.get)) { G.trade = null; return true; }
-  t.resp[pid] = 'cant';
-  t.lack = t.lack || {};
-  t.lack[pid] = RES.filter(r => t.get[r] > G.players[pid].res[r]);
+  t.resp[pid] = 'no';
   return false;
 }

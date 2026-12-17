@@ -130,6 +130,76 @@ const ACT_FNS = {
   propose: (give, get) => proposeTrade(give, get), execTrade: p => executeTrade(+p),
   cancelTrade: () => { if (!G.trade) return false; G.trade = null; return true; },
 };
+/* ---------- turn timer ----------
+   1:00 a turn (half that for a build-phase step); every build or completed trade adds 15 seconds.
+   The host (or the one computer in a local game) keeps the clock in G.timer.deadline; friends get the
+   time left with each update and count down on their own clock. When time runs out, the game finishes
+   only what must happen (roll, robber, discards) the way a bot would, then ends the turn. */
+const TURN_MS = (+new URLSearchParams(location.search).get('turnsecs') || 60) * 1000; // ?turnsecs= shortens it for tests
+const BUILD_MS = TURN_MS / 2, BONUS_MS = 15000;
+const TIMER_BONUS = ['road', 'settlement', 'city', 'dev', 'bank', 'bankMulti', 'execTrade'];
+function timerSig() { return G.phase === 'setup' ? 's' + G.setupIdx : `${G.turn}:${G.cur}:${G.stage === 'special' ? 'b' : 't'}`; }
+function timerTick() { // a fresh clock for every turn, on the computer that runs the game
+  if (!G || NET.role === 'client' || UI.preview) return;
+  const t = G.timer || (G.timer = { on: false });
+  const sig = timerSig();
+  if (t.sig !== sig) { t.sig = sig; t.deadline = Date.now() + (G.stage === 'special' ? BUILD_MS : TURN_MS); }
+}
+function timeLeft() {
+  if (!G || !G.timer || !G.timer.on || G.phase === 'over' || UI.preview) return null;
+  const dl = NET.role === 'client' ? UI.clientDeadline : G.timer.deadline;
+  return dl ? Math.max(0, dl - Date.now()) : null;
+}
+// Is a person (not a bot) the one holding the game up right now?
+function humanHolds() {
+  if (G.offer) return !G.players[G.offer.to[G.offer.idx]].bot;
+  if (G.stage === 'discard') return Object.keys(G.pendingDiscards).some(id => !G.players[id].bot);
+  return !G.players[G.cur].bot;
+}
+function timeUp() {
+  const sig = timerSig(), who = G.cur, human = !G.players[who].bot;
+  if (human && !G.offer) log(`{p${who}} ran out of time.`);
+  for (let guard = 0; guard < 30 && G.phase !== 'over' && timerSig() === sig; guard++) {
+    if (G.offer) { // a bot asked someone who did not answer: decline, and give the next person 15 seconds
+      if (G.players[G.offer.to[G.offer.idx]].bot) break;
+      answerOffer(false); G.timer.deadline = Date.now() + BONUS_MS; break;
+    }
+    if (G.stage === 'discard') {
+      const ids = Object.keys(G.pendingDiscards).map(Number).filter(id => !G.players[id].bot);
+      if (!ids.length) break;
+      ids.forEach(id => discard(id, botDiscardChoice(id, G.pendingDiscards[id])));
+      continue;
+    }
+    if (!human) break; // a bot's turn carries on by itself
+    if (G.phase === 'setup') { if (G.setupStep === 'settlement') setupPlaceSettlement(bestSetupVertex(who)); else setupPlaceRoad(bestSetupRoad(who)); continue; }
+    if (G.stage === 'preroll') rollDice();
+    else if (G.stage === 'robber') moveRobber(botRobberHex(who));
+    else if (G.stage === 'steal') steal(botStealTarget(who));
+    else if (G.stage === 'roadbuild') { G.freeRoads = 0; G.stage = G.rbReturn; }
+    else if (G.stage === 'main' || G.stage === 'special') { G.trade = null; endTurn(); }
+    else break;
+  }
+  UI.mode = null; UI.tradeOpen = false;
+  render(true);
+}
+function renderTimer() {
+  const left = timeLeft(), box = $('#turnTimer');
+  if (left === null) { if (box.className) { box.className = ''; setHTML(box, ''); } return null; }
+  const s = Math.ceil(left / 1000);
+  box.className = 'on' + (s <= 10 ? ' low' : '') + (myTurn() ? ' mine' : '');
+  setHTML(box, `${icon('clock')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`);
+  return left;
+}
+setInterval(() => {
+  if (!G) return;
+  const now = Date.now();
+  // A paused game (menu open on this computer, host reopening the room) does not use up anyone's time.
+  if (NET.role !== 'client' && G.timer && G.timer.deadline && UI.lastTick && paused()) G.timer.deadline += now - UI.lastTick;
+  UI.lastTick = now;
+  const left = renderTimer();
+  if (left === 0 && NET.role !== 'client' && !paused() && humanHolds()) timeUp();
+}, 250);
+
 function applyAct(seat, name, args) {
   if (!G || G.phase === 'over' || seat === null || seat === undefined) return false;
   if (name === 'discard') return !!G.pendingDiscards[seat] && discard(seat, cleanRes(args[0]));
@@ -140,7 +210,9 @@ function applyAct(seat, name, args) {
   }
   const fn = ACT_FNS[name];
   if (!fn || seat !== G.cur || G.players[seat].bot) return false;
-  return !!fn(...args);
+  const ok = !!fn(...args);
+  if (ok && TIMER_BONUS.includes(name) && G.timer && G.timer.deadline) G.timer.deadline += BONUS_MS; // building or trading buys time
+  return ok;
 }
 function act(name, ...args) {
   if (NET.role === 'client') { netSend({ t: 'act', name, args }); return; }
@@ -300,8 +372,11 @@ function rollFx() {
 /* ---------- player quadrants ---------- */
 function playerCard(p, vw) {
   const c = SEAT_COLORS[p.color];
-  const reveal = p.id === vw || G.phase === 'over';
-  const pub = publicVP(p.id), hid = reveal ? hiddenVP(p.id) : 0;
+  // Everyone sees public points. Only the card's owner sees their secret total with Victory Point
+  // cards, shown as "5 (6)"; at the end of the game everyone's full total is revealed.
+  const over = G.phase === 'over';
+  const pub = publicVP(p.id), hid = p.id === vw || over ? hiddenVP(p.id) : 0;
+  const secret = !over && hid ? `<em class="secret" title="Your total with your hidden Victory Point cards. Only you can see this.">(${pub + hid})</em>` : '';
   const n = cardCount(p);
   const isCur = p.id === G.cur && G.phase !== 'over' && !UI.preview;
   const tags = [
@@ -320,8 +395,7 @@ function playerCard(p, vw) {
   if (tr && tr.from !== p.id && tr.resp[p.id]) {
     const st = tr.resp[p.id];
     if (st === 'yes') pill = vw === tr.from ? `<button class="tpill yes" data-act="ptrade" data-p="${p.id}">${icon('trade')}Accepts. Click to trade</button>` : '<span class="tpill yes">Accepts</span>';
-    else if (st === 'no') pill = '<span class="tpill no">Declines</span>';
-    else if (st === 'cant') pill = `<span class="tpill no">${lackText(tr, p.id)}</span>`;
+    else if (st === 'no' || st === 'cant') pill = '<span class="tpill no">Declines</span>'; // never why: hands are private
     else pill = '<span class="tpill ask">Deciding<span class="dots"><i></i><i></i><i></i></span></span>';
   } else if (tr && tr.from === p.id) pill = '<span class="tpill ask">Offering a trade</span>';
   const cover = NET.role === 'host' && p.away && !p.bot ? `<button class="btn sm" data-act="cover" data-p="${p.id}">Let a bot play for now</button>` : '';
@@ -329,7 +403,7 @@ function playerCard(p, vw) {
     <div class="pc-head">
       <div class="av">${esc(p.name.slice(0, 1).toUpperCase())}</div>
       <div class="pc-name"><div class="nm">${esc(p.name)}</div><div class="tags">${tags}</div></div>
-      <div class="pc-vp"><b>${pub + hid}</b><span>${hid && G.phase !== 'over' ? `VP <i>(${hid} hidden)</i>` : 'VP'}</span></div>
+      <div class="pc-vp"><b>${over ? pub + hid : pub}${secret}</b><span>VP</span></div>
     </div>
     <div class="pc-stats">
       <span title="Resource cards" class="${n > 7 ? 'hot' : ''}">${icon('cards')}<b>${n}</b></span>
@@ -396,7 +470,6 @@ function statusText() {
       if (UI.mode) return `Click a glowing spot for your ${UI.mode} (Esc cancels)`;
       if (G.trade && G.trade.from === G.cur) {
         const v = Object.values(G.trade.resp);
-        if (v.every(x => x === 'cant')) return 'Offer declined: nobody has those cards';
         if (v.every(x => x === 'no' || x === 'cant')) return 'Everyone declined your offer';
         if (v.includes('yes')) return 'Offer accepted. Pick who to trade with';
         return 'Offer sent. Waiting for answers';
@@ -409,7 +482,8 @@ function statusText() {
 function renderTop() {
   const mine = myTurn();
   setHTML('#status', `<div class="pill ${mine ? 'mine' : ''}" style="--pc:${pc(G.cur).main}"><span class="sdot"></span><span>${statusText()}</span></div>`);
-  const speed = NET.role === 'client' ? '' : `<button class="btn ghost" data-act="speed" title="How fast bots play">Bots: ${SPEED_LABEL[G.cfg.speed] || 'Normal'}</button>`;
+  const speed = NET.role === 'client' ? '' : `<button class="btn ghost" data-act="speed" title="How fast bots play">Bots: ${SPEED_LABEL[G.cfg.speed] || 'Normal'}</button>
+    <button class="btn ghost" data-act="timerToggle" title="Turn timer: 1:00 a turn, each build or trade adds 15 seconds">Timer: ${G.timer && G.timer.on ? 'On' : 'Off'}</button>`;
   let net = '';
   if (NET.role === 'host') net = `<button class="chip room" data-act="${inviteLink(NET.code) ? 'copyInvite' : 'copyCode'}" title="${inviteLink(NET.code) ? 'Copy the invite link' : 'Copy the room code'}">${icon('link')}Room <b>${NET.code}</b>${NET.status === 'open' ? '' : ' <span class="bad">offline</span>'}</button>`;
   if (NET.role === 'client') {
@@ -499,10 +573,6 @@ function renderActions() {
 }
 
 /* ---------- trade panel: build offers, answer offers ---------- */
-function lackText(t, pid) {
-  const l = t.lack && t.lack[pid];
-  return l && l.length ? `Declined: no ${l.map(r => RES_NAME[r]).join(' or ')}` : 'Declined: not enough cards';
-}
 function tradeEditing() { return UI.tradeOpen && myTurn() && G.stage === 'main' && !(G.trade && G.trade.from === G.cur); }
 function miniCards(r, act) {
   return RES.filter(k => r[k] > 0).map(k => `<button class="mcard c-${k}" ${act ? `data-act="${act}" data-r="${k}" title="Remove 1 ${RES_NAME[k]}"` : 'disabled'}>${icon(k)}<b>${r[k]}</b></button>`).join('');
@@ -542,19 +612,18 @@ function tradePanelHTML() {
       let right;
       if (st === 'yes') right = `<button class="btn primary sm" data-act="ptrade" data-p="${o.id}">Trade with ${esc(o.name)}</button>`;
       else if (st === 'no') right = '<span class="bad">Declines</span>';
-      else if (st === 'cant') right = `<span class="bad">${lackText(t, o.id)}</span>`;
+      else if (st === 'cant') right = '<span class="bad">Declines</span>';
       else if (online()) right = '<span class="muted">Deciding<span class="dots"><i></i><i></i><i></i></span></span>';
       else right = `<button class="btn sm" data-act="presp" data-p="${o.id}" data-v="0">Decline</button><button class="btn sm" data-act="presp" data-p="${o.id}" data-v="1">Accept</button>`;
       return `<div class="tp-rline" style="--pc:${pc(o.id).main}"><span class="tp-dot"></span>${pname(o.id)}<span class="grow"></span>${right}</div>`;
     }).join('');
     const vals = Object.values(t.resp);
-    const nobody = vals.every(v => v === 'cant');
-    const allNo = !nobody && vals.every(v => v === 'no' || v === 'cant');
-    const title = nobody ? 'Offer declined' : allNo ? 'Everyone declined' : vals.includes('yes') ? 'Offer accepted' : 'Offer sent';
-    const sub = nobody ? `Nobody has ${RES.filter(r => t.get[r]).map(r => RES_NAME[r]).join(' or ')} to give you.` : allNo ? 'Change the offer and try again.' : vals.includes('yes') ? 'Pick who to trade with.' : 'Waiting for answers.';
-    return `<div class="tp-head"><b class="${nobody || allNo ? 'bad' : ''}">${title}</b><span class="muted xs">${sub}</span><button class="tp-x" data-act="trade" title="Hide (Esc)">${icon('close')}</button></div>
+    const allNo = vals.every(v => v === 'no' || v === 'cant');
+    const title = allNo ? 'Everyone declined' : vals.includes('yes') ? 'Offer accepted' : 'Offer sent';
+    const sub = allNo ? 'Change the offer and try again.' : vals.includes('yes') ? 'Pick who to trade with.' : 'Waiting for answers.';
+    return `<div class="tp-head"><b class="${allNo ? 'bad' : ''}">${title}</b><span class="muted xs">${sub}</span><button class="tp-x" data-act="trade" title="Hide (Esc)">${icon('close')}</button></div>
       ${offerView('You give', t.give, 'You get', t.get)}<div class="tp-resp">${rows}</div>
-      <div class="tp-foot"><span class="tp-hint"></span><button class="btn ${nobody || allNo ? 'primary' : ''}" data-act="editOffer">Edit offer</button><button class="btn" data-act="cancelOffer">${nobody || allNo ? 'Start over' : 'Withdraw'}</button></div>`;
+      <div class="tp-foot"><span class="tp-hint"></span><button class="btn ${allNo ? 'primary' : ''}" data-act="editOffer">Edit offer</button><button class="btn" data-act="cancelOffer">${allNo ? 'Start over' : 'Withdraw'}</button></div>`;
   }
   // 4) Build an offer.
   const give = UI.give, get = UI.get;
@@ -722,7 +791,8 @@ const MODALS = {
     const common = `<div class="opts">
         <label>Players ${seg('setN', s.n, PLAYER_OPTS)}</label>
         <label>Points to win <select data-field="vp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === s.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Bot speed <select data-field="speed">${['fast', 'normal', 'slow'].map(v => `<option value="${v}" ${v === s.speed ? 'selected' : ''}>${SPEED_LABEL[v]}</option>`).join('')}</select></label></div>`;
+        <label>Bot speed <select data-field="speed">${['fast', 'normal', 'slow'].map(v => `<option value="${v}" ${v === s.speed ? 'selected' : ''}>${SPEED_LABEL[v]}</option>`).join('')}</select></label>
+        <label title="1:00 a turn; each build or trade adds 15 seconds">Turn timer ${seg('setTimer', s.timer === false ? 0 : 1, [[1, 'On'], [0, 'Off']])}</label></div>`;
     let body;
     if (tab === 'local') {
       const rows = s.seats.slice(0, s.n).map((seat, i) => `<div class="seat">
@@ -772,7 +842,9 @@ const MODALS = {
       <p class="muted xs">${host ? (inviteLink(L.code || NET.code) ? 'Text the invite link to your friends. It opens the game with this room already filled in.' : 'Share the code. Friends open this file, choose Join online, and type it in. Invite links work once the game is on a website.') : 'You are in. The host picks when to start.'}</p>
       <div class="statusline">${st}</div>
       ${L.board ? boardRow({ kind: kindFor(L.n), ...L.board }, host) : ''}
-      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, PLAYER_OPTS)}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
+      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, PLAYER_OPTS)}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label title="1:00 a turn; each build or trade adds 15 seconds">Turn timer ${seg('lobbyTimer', L.timer === false ? 0 : 1, [[1, 'On'], [0, 'Off']])}</label></div>`
+        : `<p class="muted xs">Turn timer: <b>${L.timer === false ? 'off' : 'on'}</b>${L.timer === false ? '' : ' (1:00 a turn, each build or trade adds 15 seconds)'}.</p>`}
       <div class="seats">${rows}</div>
       <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : lost ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
   },
@@ -823,6 +895,8 @@ const MODALS = {
       <h3>5 or 6 players</h3><ul><li>A bigger island: 30 hexes, 11 harbors, 24 of each resource and 34 development cards.</li>
       <li><b>Build phase:</b> after each turn, the other players take turns to build or buy development cards with the cards in their hand. No trading and no playing development cards. Click <b>Done</b> when you are finished.</li>
       <li>You can only win on your own turn. Points you reach in a build phase count when your turn begins.</li></ul>
+      <h3>Turn timer</h3><ul><li>If the host turns it on, each turn has 1:00 (a build-phase step has half). Each build or completed trade adds 15 seconds.</li>
+      <li>When time runs out, the game rolls, moves the robber or discards for you if needed, then ends your turn. It never spends your cards.</li></ul>
       <h3>Keys</h3><ul><li><b>R</b> roll, <b>E</b> end turn, <b>T</b> trade, <b>F</b> full screen, <b>Esc</b> cancel or close.</li></ul></div>
       <div class="mfoot"><button class="btn primary" data-act="closeModal">Got it</button></div>`;
   },
@@ -851,6 +925,8 @@ function render(forceModal) {
   tradeNews(vw);
   renderModal(forceModal);
   renderHot();
+  timerTick();
+  renderTimer();
   if (!UI.preview && NET.role !== 'client') store(SAVE_KEY, G);
   broadcastState();
   scheduleBots();
@@ -886,7 +962,7 @@ function clickEdge(e) {
 
 function defaultSetup() {
   return {
-    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan',
+    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan', timer: true,
     seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
 }
@@ -932,7 +1008,7 @@ function lobbyPreview(L, layout) {
 
 function cfgFromSetup(s) {
   return {
-    vpTarget: s.vp, speed: s.speed, layout: boardChoice(kindFor(s.n)).L,
+    vpTarget: s.vp, speed: s.speed, layout: boardChoice(kindFor(s.n)).L, timer: s.timer !== false,
     players: s.seats.slice(0, s.n).map((x, i) => ({ name: (x.name || '').trim() || (x.bot ? 'Bot ' + (i + 1) : 'Player ' + (i + 1)), bot: x.bot, color: i })),
   };
 }
@@ -1032,6 +1108,18 @@ const ACTS = {
     render(true);
   },
   boardPeek() { UI.peekFrom = UI.modal; UI.modal = 'peek'; render(true); },
+  // turn timer switches: in the menu, in the lobby, and for the host during the game
+  setTimer(t) { UI.setup.timer = t.dataset.v === '1'; saveSetup(); render(true); },
+  lobbyTimer(t) { NET.lobby.timer = t.dataset.v === '1'; UI.setup.timer = NET.lobby.timer; saveSetup(); broadcastLobby(); render(true); },
+  timerToggle() {
+    if (NET.role === 'client' || !G) return;
+    G.timer = G.timer || {};
+    G.timer.on = !G.timer.on;
+    G.timer.sig = null; // a full minute from now when it comes on
+    UI.setup.timer = G.timer.on; saveSetup();
+    log(G.timer.on ? 'Turn timer on: 1:00 a turn, each build or trade adds 15 seconds.' : 'Turn timer off.');
+    render(true);
+  },
   peekBack() { UI.modal = UI.peekFrom || 'newgame'; render(true); },
   // menu
   menuTab(t) { UI.menuTab = t.dataset.t; render(true); },
@@ -1192,6 +1280,7 @@ function init() {
   if (saved && saved.version === 1 && Array.isArray(saved.players) && saved.hexes && saved.hexes.length === TOPOS[boardKind(saved)].hexes.length) {
     G = saved;
     syncBoard();
+    if (G.timer) G.timer.sig = null; // a saved deadline is stale after a reload: start the turn clock fresh
     if (G.net && G.phase !== 'over') UI.modal = 'resume';
     else delete G.net;
   } else {

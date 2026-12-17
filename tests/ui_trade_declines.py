@@ -1,6 +1,13 @@
-"""Trade panel: automatic declines when nobody, or one player, lacks the cards.
+"""Trade panel privacy: when players lack the cards you ask for, you only ever see "Declines".
+Nothing on screen or in the game data says who is missing what.
 Usage: python3 build.py && python3 tests/ui_trade_declines.py
 """
+LEAKS = ('Declined: no', 'Nobody has', 'nobody has', 'not enough cards')
+def no_leak(pg):
+    text = pg.inner_text('body')
+    bad = [w for w in LEAKS if w in text]
+    assert not bad, 'hand information leaked: ' + ', '.join(bad)
+    assert pg.evaluate("!G.trade || !('lack' in G.trade)"), 'reasons stored in the game data'
 from playwright.sync_api import sync_playwright
 from common import GAME, SHOTS, launch
 url = GAME
@@ -34,6 +41,8 @@ with sync_playwright() as p:
     pg.click('[data-act=offerPlayers]'); pg.wait_for_timeout(300)
     pg.screenshot(path=str(SHOTS / 'u3_nobody.png'))
     print('nobody:', pg.inner_text('.tp-head b'), '|', pg.inner_text('.tp-head .xs'), '|', [e.inner_text() for e in pg.query_selector_all('.pc-trade .tpill')])
+    assert pg.inner_text('.tp-head b') == 'Everyone declined'
+    no_leak(pg)
     pg.click('[data-act=editOffer]')
     print('edit restored:', pg.evaluate("JSON.stringify([UI.give, UI.get])"))
     # One player lacks wheat, others have it
@@ -45,5 +54,8 @@ with sync_playwright() as p:
     pg.click('[data-act=offerPlayers]'); pg.wait_for_timeout(300)
     pg.screenshot(path=str(SHOTS / 'u4_mixed.png'))
     print('mixed:', pg.inner_text('.tp-head b'), pg.evaluate("JSON.stringify(G.trade.resp)"), [e.inner_text() for e in pg.query_selector_all('.tp-rline')])
+    assert pg.evaluate(f"G.trade.resp[{others[0]}]") == 'no', 'the player without wheat should simply decline'
+    no_leak(pg)
+    print('privacy: no reasons shown or stored')
     print('\n'.join(errs) or 'no errors')
     b.close()

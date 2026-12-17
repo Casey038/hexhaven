@@ -24,6 +24,11 @@ button { font: inherit; color: inherit; }
 .pill .sdot { width: 11px; height: 11px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 30%, transparent); flex: none; }
 .pill.mine { background: color-mix(in srgb, var(--pc) 26%, rgba(8, 13, 19, .6)); border-color: var(--pc); box-shadow: 0 0 22px color-mix(in srgb, var(--pc) 40%, transparent); }
 #topRight { display: flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 150px; }
+#turnTimer { display: none; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-weight: 850; font-size: 15px; font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); white-space: nowrap; }
+#turnTimer.on { display: inline-flex; }
+#turnTimer.mine { border-color: var(--gold); color: var(--gold); }
+#turnTimer.low { border-color: var(--bad); color: var(--bad); background: rgba(255, 123, 114, .12); animation: ready 1s ease-in-out infinite; }
 
 #arena { position: relative; display: grid; grid-template-columns: var(--side) minmax(0, 1fr) var(--side); min-height: 0;
   background:
@@ -67,6 +72,7 @@ button { font: inherit; color: inherit; }
 .pc-vp b { display: block; font-size: 32px; font-weight: 900; letter-spacing: -.5px; }
 .pc-vp span { font-size: 10px; font-weight: 800; color: var(--muted); }
 .pc-vp i { font-style: normal; color: var(--gold); }
+.pc-vp .secret { font-style: normal; font-size: .5em; font-weight: 850; color: var(--gold); margin-left: 3px; vertical-align: .35em; letter-spacing: 0; cursor: help; }
 .pc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 9px; }
 .pc-stats span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 0; border-radius: 8px; background: rgba(0, 0, 0, .25); color: var(--muted); font-size: 13px; }
 .pc-stats b { color: var(--text); }

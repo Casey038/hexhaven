@@ -43,6 +43,7 @@ The four scripts are concatenated in this order into one `<script>`, so everythi
 ## Rules for changes
 
 - Every change a person makes to the game goes through `act(name, ...args)`, which calls `applyAct(seat, name, args)`. That one path makes it work in local, host and client modes. Add new actions to `ACT_FNS` and validate the seat there. UI handlers must not change `G` directly.
+- Trades never reveal hands: no automatic declines for people and no reasons in `G.trade`. Keep it that way.
 - Clients only see redacted state: other players' `res` is all zeros with a `nCards` count, and their development cards are `'?'`. In the UI use `cardCount(p)`, never `sumRes(p.res)`, for anyone but the viewer.
 - Anything arriving from the network is untrusted. Clean it with `cleanRes` and `cleanName`.
 - `G` must stay JSON-serializable. If its shape changes in a way old saves cannot load, bump `SAVE_KEY` in `ui.js`.
@@ -61,5 +62,5 @@ The four scripts are concatenated in this order into one `<script>`, so everythi
 - Bots sometimes offer trades to the human and a 7 can force a discard. Test loops must answer both or they stall.
 - A starting settlement on a harbor changes bank rates (3:1 or 2:1). Read `tradeRatio(G.cur, r)` instead of assuming 4.
 - In 5 and 6 player games a person can be asked to build between turns (stage `'special'`). Test loops must build or press E (Done), or they stall.
-- Page address options for testing online play: `?peerhost=127.0.0.1&peerport=9000` (local matchmaking server), `?relay=1` (allow only relayed connections, which simulates a blocked network when no relay is set), `?jointimeout=4000` (shorter join wait), `?turn=...&turnuser=...&turnpass=...` (try a relay without rebuilding).
+- Page address options for testing online play: `?peerhost=127.0.0.1&peerport=9000` (local matchmaking server), `?turnsecs=6` (short turn timer on the host), `?relay=1` (allow only relayed connections, which simulates a blocked network when no relay is set), `?jointimeout=4000` (shorter join wait), `?turn=...&turnuser=...&turnpass=...` (try a relay without rebuilding).
 - With five or six browsers re-rendering at once, test clicks often land on an element that was just replaced. Use a short default timeout (`set_default_timeout`) so a missed click does not stall the loop.
