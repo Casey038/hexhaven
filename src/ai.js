@@ -360,6 +360,24 @@ function botMain(pid) {
   return endTurn();
 }
 
+// Build phase between turns (5 and 6 players): build what helps, no trades, no development cards.
+function botSpecial(pid) {
+  const p = G.players[pid];
+  if (++G.botActs > 20) return endTurn();
+  const goals = scoreGoals(botGoals(pid), p.res);
+  const primary = goals[0];
+  if (primary && canAfford(pid, primary.cost) && doGoal(primary)) return true;
+  const total = sumRes(p.res);
+  const baseMiss = primary ? missing(p.res, primary.cost) : 0;
+  for (const g of goals.slice(1)) {
+    if (!canAfford(pid, g.cost)) continue;
+    const after = subRes(p.res, g.cost);
+    // Same test as on its own turn, plus: spend down a big hand before someone rolls a 7.
+    if ((missing(after, primary.cost) <= baseMiss || total > 7) && doGoal(g)) return true;
+  }
+  return endTurn();
+}
+
 // One bot action. Returns true if something happened.
 function botStep() {
   if (!G || G.phase === 'over' || G.offer) return false;
@@ -388,6 +406,7 @@ function botStep() {
       return true;
     }
     case 'main': return botMain(pid);
+    case 'special': return botSpecial(pid);
   }
   return false;
 }

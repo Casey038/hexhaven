@@ -5,15 +5,29 @@
 const NET_PREFIX = 'hexhaven2-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_NAMES = ['Mara', 'Otto', 'Juno', 'Ivo', 'Sela', 'Bram'];
-const NET = { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, name: '', status: '', error: '', lobby: null, started: false };
+const NET = { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, name: '', status: '', error: '', lobby: null, started: false, joinTimer: null };
+
+// How browsers find each other. STUN is enough on most home networks. Some networks (certain ISPs,
+// phone hotspots, VPNs, work or school wifi) block direct connections, and then only a TURN relay
+// works. The relay servers built into PeerJS no longer exist, so a relay has to be added here
+// (or passed in the page address: ?turn=turn:HOST:PORT&turnuser=NAME&turnpass=SECRET).
+const STUN_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const TURN_SERVERS = [];
+const CANT_REACH = 'Could not reach the host. Check that their game tab is still open. If it is, your network may be blocking the connection: try another wifi or a phone hotspot, or turn off your VPN.';
 
 function peerOptions() {
   const q = new URLSearchParams(location.search);
+  const ice = STUN_SERVERS.concat(TURN_SERVERS);
+  if (q.get('turn')) ice.push({ urls: q.get('turn'), username: q.get('turnuser') || '', credential: q.get('turnpass') || '' });
+  const config = { iceServers: ice };
+  if (q.get('relay') === '1') config.iceTransportPolicy = 'relay'; // testing: force every connection through the relay
   if (q.get('peerhost')) {
-    return { host: q.get('peerhost'), port: +(q.get('peerport') || 9000), path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0 };
+    return { host: q.get('peerhost'), port: +(q.get('peerport') || 9000), path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0, config };
   }
-  return { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 0 };
+  return { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 0, config };
 }
+// How long a friend waits for the host before being told what to try. ?jointimeout=MS shortens it for tests.
+function joinWait() { return +new URLSearchParams(location.search).get('jointimeout') || 20000; }
 function newCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
 function myToken() {
   let t = load('hexhaven.token');
@@ -23,7 +37,8 @@ function myToken() {
 function cleanName(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim().slice(0, 16) || 'Player'; }
 function netStop() {
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* already closed */ }
-  Object.assign(NET, { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, status: '', error: '', lobby: null, started: false });
+  clearTimeout(NET.joinTimer);
+  Object.assign(NET, { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, status: '', error: '', lobby: null, started: false, joinTimer: null });
 }
 function online() { return !!NET.role && NET.started; }
 
@@ -31,7 +46,8 @@ function online() { return !!NET.role && NET.started; }
 function hostCreate(name, n, vp, speed) {
   netStop();
   NET.role = 'host'; NET.seat = 0; NET.name = cleanName(name); NET.status = 'connecting';
-  NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }, { kind: 'open' }, { kind: 'open' }, { kind: 'open' }] };
+  NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }] };
+  while (NET.lobby.seats.length < MAX_PLAYERS) NET.lobby.seats.push({ kind: 'open' });
   openHostPeer(newCode());
 }
 
@@ -183,6 +199,17 @@ function clientJoin(name, code) {
     NET.error = err.type === 'peer-unavailable' ? `No open room with code ${NET.code}. Check the code with your host.` : netErrorText(err);
     refresh();
   });
+  // Without this, a connection that can never form (a blocked network) leaves "Connecting..." up forever.
+  clearTimeout(NET.joinTimer);
+  NET.joinTimer = setTimeout(() => { if (!NET.lobby && !NET.started) joinFailed(); }, joinWait());
+}
+
+// The connection to the host never formed or broke before the host answered.
+function joinFailed(msg) {
+  if (NET.role !== 'client' || NET.status === 'error') return;
+  NET.status = 'error';
+  NET.error = msg || CANT_REACH;
+  refresh();
 }
 
 function connectToHost() {
@@ -191,19 +218,28 @@ function connectToHost() {
   conn.on('open', () => { NET.status = 'joined'; NET.error = ''; conn.send({ t: 'hello', name: NET.name, token: myToken() }); refresh(); });
   conn.on('data', d => { NET.lastHost = Date.now(); clientOnData(d); });
   NET.lastHost = Date.now();
-  conn.on('close', () => { if (NET.role === 'client') { NET.status = 'lost'; refresh(); } });
+  conn.on('close', () => {
+    if (NET.role !== 'client' || NET.conn !== conn) return;
+    if (!NET.lobby && !NET.started) joinFailed();
+    else if (NET.status !== 'error') { NET.status = 'lost'; refresh(); }
+  });
+  conn.on('error', () => { if (NET.conn === conn && !NET.lobby && !NET.started) joinFailed(); });
 }
 
 function clientOnData(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'ping') { netSend({ t: 'pong' }); return; }
-  if (d.t === 'welcome') { NET.seat = d.seat; NET.status = 'joined'; }
-  else if (d.t === 'reject') { NET.status = 'error'; NET.error = d.why; }
+  if (d.t === 'welcome') { NET.seat = d.seat; NET.status = 'joined'; NET.error = ''; clearTimeout(NET.joinTimer); }
+  else if (d.t === 'reject') {
+    NET.status = 'error'; NET.error = String(d.why || 'The host turned the request down.'); clearTimeout(NET.joinTimer);
+    if (!NET.started) NET.lobby = null; // show the reason instead of a lobby you are no longer in
+  }
   else if (d.t === 'lobby') { NET.lobby = d.lobby; NET.seat = d.seat; if (!NET.started) UI.modal = 'lobby'; }
   else if (d.t === 'state') {
     if (!NET.started) { UI.lastRollSeq = null; UI.prevHand = null; UI.prevDev = null; UI.known = null; }
     NET.started = true;
     G = d.G;
+    syncBoard();
     if (UI.modal === 'lobby' || UI.modal === 'newgame') UI.modal = null;
     UI.preview = false;
   }

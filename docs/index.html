@@ -41,6 +41,7 @@ button { font: inherit; color: inherit; }
 .side.left { grid-column: 1; }
 .side.right { grid-column: 3; justify-content: space-between; }
 .slot { flex: none; min-height: 0; }
+#slot-ml:empty, #slot-mr:empty { display: none; }
 #feedBox { flex: 1; min-height: 90px; display: flex; flex-direction: column; overflow: hidden; }
 #bankBox { flex: none; padding-bottom: 10px; }
 .ptitle { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 6px; display: flex; align-items: center; gap: 8px; }
@@ -61,7 +62,7 @@ button { font: inherit; color: inherit; }
 .side.right .pcard.cur { box-shadow: inset -4px 0 0 var(--pc), 0 0 0 2px var(--pc), 0 0 34px color-mix(in srgb, var(--pc) 50%, transparent); }
 .pcard.away { filter: saturate(.4); opacity: .75; }
 .pc-head { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.av { width: 42px; height: 42px; border-radius: 12px; background: var(--pc); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 19px;
+.av { width: 42px; height: 42px; border-radius: 12px; background: var(--pc); color: var(--pci, #fff); display: grid; place-items: center; font-weight: 900; font-size: 19px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .45); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 0 0 2px rgba(255, 255, 255, .12); }
 .pc-name .nm { font-weight: 800; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tags { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; min-height: 15px; }
@@ -82,7 +83,7 @@ button { font: inherit; color: inherit; }
 .pc-badges { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 800; padding: 2px 7px 2px 5px; border-radius: 7px; background: var(--gold); color: #251b03; }
 .badge .ic { width: 13px; height: 13px; }
-.turnflag { position: absolute; top: -10px; right: 12px; display: flex; align-items: center; gap: 4px; background: var(--pc); color: #fff; font-size: 10px; font-weight: 850;
+.turnflag { position: absolute; top: -10px; right: 12px; display: flex; align-items: center; gap: 4px; background: var(--pc); color: var(--pci, #fff); font-size: 10px; font-weight: 850;
   letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); text-shadow: 0 1px 1px rgba(0, 0, 0, .35); }
 .side.right .turnflag { right: auto; left: 12px; }
 .pcard .btn.sm { margin-top: 8px; width: 100%; }
@@ -116,7 +117,7 @@ body.my-turn #dock { box-shadow: 0 -1px 0 var(--gold), 0 -14px 30px rgba(244, 19
 .dsum { font-size: 24px; font-weight: 900; min-width: 28px; text-align: center; }
 .dsum.stale { opacity: .4; }
 .roll { padding: 9px 14px; font-size: 15px; }
-.roll.ready { animation: ready 1.6s ease-in-out infinite; }
+.roll.ready, #actions .btn.ready { animation: ready 1.6s ease-in-out infinite; }
 @keyframes ready { 50% { box-shadow: 0 0 0 5px rgba(244, 192, 78, .22), 0 0 22px rgba(244, 192, 78, .35); } }
 #handArea { min-width: 0; }
 .spect { padding: 20px 0; }
@@ -377,6 +378,28 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
 .rules li { margin: 3px 0; }
 .costrow { display: flex; align-items: center; gap: 4px; margin: 5px 0; padding: 4px 8px; background: #101a23; border-radius: 8px; }
 
+/* 5 and 6 players: three cards per side, so make each one a little shorter. The build buttons
+   in the dock already show what things cost, so the bank drops its cost list to make room. */
+body.crowd .side { gap: 10px; }
+body.crowd .pcard { padding-top: 8px; padding-bottom: 8px; }
+body.crowd .pc-head { grid-template-columns: 36px minmax(0, 1fr) auto; }
+body.crowd .av { width: 36px; height: 36px; font-size: 17px; border-radius: 10px; }
+body.crowd .pc-vp b { font-size: 27px; }
+body.crowd .pc-stats { margin-top: 6px; }
+body.crowd .pc-stats span { padding: 3px 0; }
+body.crowd .pc-badges { margin-top: 5px; }
+body.crowd #bankBox .costs, body.crowd #bankBox .costs-t { display: none; }
+@media (max-height: 820px) {
+  body.crowd .side { gap: 8px; padding-top: 12px; padding-bottom: 10px; }
+  body.crowd .pcard { padding-top: 6px; padding-bottom: 6px; }
+  body.crowd .pc-head { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; }
+  body.crowd .av { width: 30px; height: 30px; font-size: 15px; border-radius: 9px; }
+  body.crowd .pc-name .nm { font-size: 14px; }
+  body.crowd .pc-vp b { font-size: 23px; }
+  body.crowd .pc-stats { margin-top: 5px; }
+  body.crowd .pc-stats span { padding: 2px 0; font-size: 12px; }
+}
+
 /* Smaller laptops: tighten the side columns and dock. */
 @media (max-height: 760px) {
   .pc-stats { margin-top: 6px; }
@@ -395,7 +418,7 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
   #top { flex-wrap: wrap; padding: 8px 10px; }
   #status { order: 3; flex-basis: 100%; }
   #arena { display: flex; flex-direction: column; }
-  #board { order: 0; height: auto; aspect-ratio: 664 / 604; }
+  #board { order: 0; height: auto; aspect-ratio: var(--board-ratio, 664 / 604); }
   .side { order: 1; padding: 10px; }
   #dock { grid-template-columns: 1fr; position: sticky; bottom: 0; }
   #actions { grid-template-columns: repeat(4, 1fr); }
@@ -473,6 +496,7 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
     <symbol id="ic-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ic-bank" viewBox="0 0 24 24"><path d="M3 9.5 12 4l9 5.5M5.5 11v7M10 11v7M14 11v7M18.5 11v7M3 20.5h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="ic-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="logo" viewBox="0 0 24 24"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="url(#gLogo)" stroke="#8a5a12" stroke-width="1"/><path d="M8 16V11l4-3.4 4 3.4v5z" fill="#2a1d05" opacity=".75"/></symbol>
 
@@ -498,11 +522,13 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
     <svg id="board" viewBox="-332 -302 664 604" preserveAspectRatio="xMidYMid meet"></svg>
     <div class="side left">
       <div class="slot" id="slot-tl"></div>
+      <div class="slot" id="slot-ml"></div>
       <div id="feedBox" class="glass"><div class="ptitle">Game log</div><div id="log"></div></div>
       <div class="slot" id="slot-bl"></div>
     </div>
     <div class="side right">
       <div class="slot" id="slot-tr"></div>
+      <div class="slot" id="slot-mr"></div>
       <div id="bankBox" class="glass"></div>
       <div class="slot" id="slot-br"></div>
     </div>
@@ -529,7 +555,8 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
     isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS="undefined"!=typeof navigator&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},el=e=>!e||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(e),eh=()=>Math.random().toString(36).slice(2),eu={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},ef=new class extends n{noop(){}blobToArrayBuffer(e,t){let n=new FileReader;return n.onload=function(e){e.target&&t(e.target.result)},n.readAsArrayBuffer(e),n}binaryStringToArrayBuffer(e){let t=new Uint8Array(e.length);for(let n=0;n<e.length;n++)t[n]=255&e.charCodeAt(n);return t.buffer}isSecure(){return"https:"===location.protocol}constructor(...e){super(...e),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=eu,this.browser=ed.getBrowser(),this.browserVersion=ed.getVersion(),this.pack=s,this.unpack=i,this.supports=function(){let e,t={browser:ed.isBrowserSupported(),webRTC:ed.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!t.webRTC)return t;try{let n;e=new RTCPeerConnection(eu),t.audioVideo=!0;try{n=e.createDataChannel("_PEERJSTEST",{ordered:!0}),t.data=!0,t.reliable=!!n.ordered;try{n.binaryType="blob",t.binaryBlob=!ed.isIOS}catch(e){}}catch(e){}finally{n&&n.close()}}catch(e){}finally{e&&e.close()}return t}(),this.validateId=el,this.randomToken=eh}};"use strict";var em=new class{get logLevel(){return this._logLevel}set logLevel(e){this._logLevel=e}log(...e){this._logLevel>=3&&this._print(3,...e)}warn(...e){this._logLevel>=2&&this._print(2,...e)}error(...e){this._logLevel>=1&&this._print(1,...e)}setLogFunction(e){this._print=e}_print(e,...t){let n=["PeerJS: ",...t];for(let e in n)n[e]instanceof Error&&(n[e]="("+n[e].name+") "+n[e].message);e>=3?console.log(...n):e>=2?console.warn("WARNING",...n):e>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},e_={},eg=Object.prototype.hasOwnProperty,ey="~";function eC(){}function ev(e,t,n){this.fn=e,this.context=t,this.once=n||!1}function eb(e,t,n,r,i){if("function"!=typeof n)throw TypeError("The listener must be a function");var s=new ev(n,r||e,i),o=ey?ey+t:t;return e._events[o]?e._events[o].fn?e._events[o]=[e._events[o],s]:e._events[o].push(s):(e._events[o]=s,e._eventsCount++),e}function eT(e,t){0==--e._eventsCount?e._events=new eC:delete e._events[t]}function eS(){this._events=new eC,this._eventsCount=0}Object.create&&(eC.prototype=Object.create(null),new eC().__proto__||(ey=!1)),eS.prototype.eventNames=function(){var e,t,n=[];if(0===this._eventsCount)return n;for(t in e=this._events)eg.call(e,t)&&n.push(ey?t.slice(1):t);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(e)):n},eS.prototype.listeners=function(e){var t=ey?ey+e:e,n=this._events[t];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,s=Array(i);r<i;r++)s[r]=n[r].fn;return s},eS.prototype.listenerCount=function(e){var t=ey?ey+e:e,n=this._events[t];return n?n.fn?1:n.length:0},eS.prototype.emit=function(e,t,n,r,i,s){var o=ey?ey+e:e;if(!this._events[o])return!1;var a,c,p=this._events[o],d=arguments.length;if(p.fn){switch(p.once&&this.removeListener(e,p.fn,void 0,!0),d){case 1:return p.fn.call(p.context),!0;case 2:return p.fn.call(p.context,t),!0;case 3:return p.fn.call(p.context,t,n),!0;case 4:return p.fn.call(p.context,t,n,r),!0;case 5:return p.fn.call(p.context,t,n,r,i),!0;case 6:return p.fn.call(p.context,t,n,r,i,s),!0}for(c=1,a=Array(d-1);c<d;c++)a[c-1]=arguments[c];p.fn.apply(p.context,a)}else{var l,h=p.length;for(c=0;c<h;c++)switch(p[c].once&&this.removeListener(e,p[c].fn,void 0,!0),d){case 1:p[c].fn.call(p[c].context);break;case 2:p[c].fn.call(p[c].context,t);break;case 3:p[c].fn.call(p[c].context,t,n);break;case 4:p[c].fn.call(p[c].context,t,n,r);break;default:if(!a)for(l=1,a=Array(d-1);l<d;l++)a[l-1]=arguments[l];p[c].fn.apply(p[c].context,a)}}return!0},eS.prototype.on=function(e,t,n){return eb(this,e,t,n,!1)},eS.prototype.once=function(e,t,n){return eb(this,e,t,n,!0)},eS.prototype.removeListener=function(e,t,n,r){var i=ey?ey+e:e;if(!this._events[i])return this;if(!t)return eT(this,i),this;var s=this._events[i];if(s.fn)s.fn!==t||r&&!s.once||n&&s.context!==n||eT(this,i);else{for(var o=0,a=[],c=s.length;o<c;o++)(s[o].fn!==t||r&&!s[o].once||n&&s[o].context!==n)&&a.push(s[o]);a.length?this._events[i]=1===a.length?a[0]:a:eT(this,i)}return this},eS.prototype.removeAllListeners=function(e){var t;return e?(t=ey?ey+e:e,this._events[t]&&eT(this,t)):(this._events=new eC,this._eventsCount=0),this},eS.prototype.off=eS.prototype.removeListener,eS.prototype.addListener=eS.prototype.on,eS.prefixed=ey,eS.EventEmitter=eS,e_=eS;var ek=function(e){return e.Data="data",e.Media="media",e}({}),eR=function(e){return e.BrowserIncompatible="browser-incompatible",e.Disconnected="disconnected",e.InvalidID="invalid-id",e.InvalidKey="invalid-key",e.Network="network",e.PeerUnavailable="peer-unavailable",e.SslUnavailable="ssl-unavailable",e.ServerError="server-error",e.SocketError="socket-error",e.SocketClosed="socket-closed",e.UnavailableID="unavailable-id",e.WebRTC="webrtc",e}({}),eP=function(e){return e.NegotiationFailed="negotiation-failed",e.ConnectionClosed="connection-closed",e}({}),ew=function(e){return e.NotOpenYet="not-open-yet",e.MessageToBig="message-too-big",e}({}),eE=function(e){return e.Binary="binary",e.BinaryUTF8="binary-utf8",e.JSON="json",e.None="raw",e}({}),ex=function(e){return e.Message="message",e.Disconnected="disconnected",e.Error="error",e.Close="close",e}({}),eD=function(e){return e.Heartbeat="HEARTBEAT",e.Candidate="CANDIDATE",e.Offer="OFFER",e.Answer="ANSWER",e.Open="OPEN",e.Error="ERROR",e.IdTaken="ID-TAKEN",e.InvalidKey="INVALID-KEY",e.Leave="LEAVE",e.Expire="EXPIRE",e}({});let eI="1.5.5";class eM extends e_.EventEmitter{start(e,t){this._id=e;let n=`${this._baseUrl}&id=${e}&token=${t}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(n+"&version="+eI),this._disconnected=!1,this._socket.onmessage=e=>{let t;try{t=JSON.parse(e.data),em.log("Server message received:",t)}catch(t){em.log("Invalid server message",e.data);return}this.emit(ex.Message,t)},this._socket.onclose=e=>{this._disconnected||(em.log("Socket closed.",e),this._cleanup(),this._disconnected=!0,this.emit(ex.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),em.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen())return void em.log("Cannot send heartbeat, because socket closed");let e=JSON.stringify({type:eD.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&1===this._socket.readyState}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let t of(this._messagesQueue=[],e))this.send(t)}send(e){if(this._disconnected)return;if(!this._id)return void this._messagesQueue.push(e);if(!e.type)return void this.emit(ex.Error,"Invalid message");if(!this._wsOpen())return;let t=JSON.stringify(e);this._socket.send(t)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,t,n,r,i,s=5e3){super(),this.pingInterval=s,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+t+":"+n+r+"peerjs?key="+i}}class eO{startConnection(e){let t=this._startPeerConnection();if(this.connection.peerConnection=t,this.connection.type===ek.Media&&e._stream&&this._addTracksToConnection(e._stream,t),e.originator){let n=this.connection,r={ordered:!!e.reliable},i=t.createDataChannel(n.label,r);n._initializeDataChannel(i),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){em.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let t=this.connection.peer,n=this.connection.connectionId,r=this.connection.type,i=this.connection.provider;em.log("Listening for ICE candidates."),e.onicecandidate=e=>{e.candidate&&e.candidate.candidate&&(em.log(`Received ICE candidates for ${t}:`,e.candidate),i.socket.send({type:eD.Candidate,payload:{candidate:e.candidate,type:r,connectionId:n},dst:t}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":em.log("iceConnectionState is failed, closing connections to "+t),this.connection.emitError(eP.NegotiationFailed,"Negotiation of connection to "+t+" failed."),this.connection.close();break;case"closed":em.log("iceConnectionState is closed, closing connections to "+t),this.connection.emitError(eP.ConnectionClosed,"Connection to "+t+" closed."),this.connection.close();break;case"disconnected":em.log("iceConnectionState changed to disconnected on the connection with "+t);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},em.log("Listening for data channel"),e.ondatachannel=e=>{em.log("Received data channel");let r=e.channel;i.getConnection(t,n)._initializeDataChannel(r)},em.log("Listening for remote stream"),e.ontrack=e=>{em.log("Received remote stream");let r=e.streams[0],s=i.getConnection(t,n);s.type===ek.Media&&this._addStreamToMediaConnection(r,s)}}cleanup(){em.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let t="closed"!==e.signalingState,n=!1,r=this.connection.dataChannel;r&&(n=!!r.readyState&&"closed"!==r.readyState),(t||n)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createOffer(this.connection.options.constraints);em.log("Created offer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`);let r={sdp:n,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===ek.Data){let e=this.connection;r={...r,label:e.label,reliable:e.reliable,serialization:e.serialization}}t.socket.send({type:eD.Offer,payload:r,dst:this.connection.peer})}catch(e){"OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"!=e&&(t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e))}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to createOffer, ",e)}}async _makeAnswer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createAnswer();em.log("Created answer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`),t.socket.send({type:eD.Answer,payload:{sdp:n,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e)}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to create answer, ",e)}}async handleSDP(e,t){t=new RTCSessionDescription(t);let n=this.connection.peerConnection,r=this.connection.provider;em.log("Setting remote description",t);try{await n.setRemoteDescription(t),em.log(`Set remoteDescription:${e} for:${this.connection.peer}`),"OFFER"===e&&await this._makeAnswer()}catch(e){r.emitError(eR.WebRTC,e),em.log("Failed to setRemoteDescription, ",e)}}async handleCandidate(e){em.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),em.log(`Added ICE candidate for:${this.connection.peer}`)}catch(e){this.connection.provider.emitError(eR.WebRTC,e),em.log("Failed to handleCandidate, ",e)}}_addTracksToConnection(e,t){if(em.log(`add tracks from stream ${e.id} to peer connection`),!t.addTrack)return em.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(n=>{t.addTrack(n,e)})}_addStreamToMediaConnection(e,t){em.log(`add stream ${e.id} to media connection ${t.connectionId}`),t.addStream(e)}constructor(e){this.connection=e}}class eL extends e_.EventEmitter{emitError(e,t){em.error("Error:",t),this.emit("error",new eA(`${e}`,t))}}class eA extends Error{constructor(e,t){"string"==typeof t?super(t):(super(),Object.assign(this,t)),this.type=e}}class ej extends eL{get open(){return this._open}constructor(e,t,n){super(),this.peer=e,this.provider=t,this.options=n,this._open=!1,this.metadata=n.metadata}}class eB extends ej{get type(){return ek.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){em.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let t=e.type,n=e.payload;switch(e.type){case eD.Answer:this._negotiator.handleSDP(t,n.sdp),this._open=!0;break;case eD.Candidate:this._negotiator.handleCandidate(n.candidate);break;default:em.warn(`Unrecognized message type:${t} from peer:${this.peer}`)}}answer(e,t={}){if(this._localStream)return void em.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");for(let n of(this._localStream=e,t&&t.sdpTransform&&(this.options.sdpTransform=t.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(n);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,t,n){super(e,t,n),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||eB.ID_PREFIX+ef.randomToken(),this._negotiator=new eO(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}eB.ID_PREFIX="mc_";class eU{_buildRequest(e){let t=this._options.secure?"https":"http",{host:n,port:r,path:i,key:s}=this._options,o=new URL(`${t}://${n}:${r}${i}${s}/${e}`);return o.searchParams.set("ts",`${Date.now()}${Math.random()}`),o.searchParams.set("version",eI),fetch(o.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(200!==e.status)throw Error(`Error. Status:${e.status}`);return e.text()}catch(t){em.error("Error retrieving ID",t);let e="";throw"/"===this._options.path&&this._options.host!==ef.CLOUD_HOST&&(e=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+e)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(200!==e.status){if(401===e.status){let e="";throw e=this._options.host===ef.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+e)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw em.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class eF extends ej{get type(){return ek.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=e=>{em.log(`DC#${this.connectionId} dc onmessage:`,e.data)},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,t=!1){return this.open?this._send(e,t):void this.emitError(ew.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.")}async handleMessage(e){let t=e.payload;switch(e.type){case eD.Answer:await this._negotiator.handleSDP(e.type,t.sdp);break;case eD.Candidate:await this._negotiator.handleCandidate(t.candidate);break;default:em.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,t,n){super(e,t,n),this.connectionId=this.options.connectionId||eF.ID_PREFIX+eh(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new eO(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}eF.ID_PREFIX="dc_",eF.MAX_BUFFERED_AMOUNT=8388608;class eN extends eF{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",e=>this._handleDataMessage(e))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>eF.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(e){return em.error(`DC#:${this.connectionId} Error when sending:`,e),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||0===this._buffer.length)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class ez extends eN{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let t=i(e),n=t.__peerData;if(n)return"close"===n.type?void this.close():void this._handleChunk(t);this.emit("data",t)}_handleChunk(e){let t=e.__peerData,n=this._chunkedData[t]||{data:[],count:0,total:e.total};if(n.data[e.n]=new Uint8Array(e.data),n.count++,this._chunkedData[t]=n,n.total===n.count){delete this._chunkedData[t];let e=function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e)n.set(t,r),r+=t.byteLength;return n}(n.data);this._handleDataMessage({data:e})}}_send(e,t){let n=s(e);return n instanceof Promise?this._send_blob(n):!t&&n.byteLength>this.chunker.chunkedMTU?void this._sendChunks(n):void this._bufferedSend(n)}async _send_blob(e){let t=await e;if(t.byteLength>this.chunker.chunkedMTU)return void this._sendChunks(t);this._bufferedSend(t)}_sendChunks(e){let t=this.chunker.chunk(e);for(let e of(em.log(`DC#${this.connectionId} Try to send ${t.length} chunks...`),t))this.send(e,!0)}constructor(e,t,r){super(e,t,r),this.chunker=new n,this.serialization=eE.Binary,this._chunkedData={}}}class e$ extends eN{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,t){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=eE.None}}class eV extends eN{_handleDataMessage({data:e}){let t=this.parse(this.decoder.decode(e)),n=t.__peerData;if(n&&"close"===n.type)return void this.close();this.emit("data",t)}_send(e,t){let n=this.encoder.encode(this.stringify(e));if(n.byteLength>=ef.chunkedMTU)return void this.emitError(ew.MessageToBig,"Message too big for JSON channel");this._bufferedSend(n)}constructor(...e){super(...e),this.serialization=eE.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class eG extends eL{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[t,n]of this._connections)e[t]=n;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new eM(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(ex.Message,e=>{this._handleMessage(e)}),e.on(ex.Error,e=>{this._abort(eR.SocketError,e)}),e.on(ex.Disconnected,()=>{this.disconnected||(this.emitError(eR.Network,"Lost connection to server."),this.disconnect())}),e.on(ex.Close,()=>{this.disconnected||this._abort(eR.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let t=e.type,n=e.payload,r=e.src;switch(t){case eD.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case eD.Error:this._abort(eR.ServerError,n.msg);break;case eD.IdTaken:this._abort(eR.UnavailableID,`ID "${this.id}" is taken`);break;case eD.InvalidKey:this._abort(eR.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case eD.Leave:em.log(`Received leave message from ${r}`),this._cleanupPeer(r),this._connections.delete(r);break;case eD.Expire:this.emitError(eR.PeerUnavailable,`Could not connect to peer ${r}`);break;case eD.Offer:{let e=n.connectionId,t=this.getConnection(r,e);if(t&&(t.close(),em.warn(`Offer received for existing Connection ID:${e}`)),n.type===ek.Media){let i=new eB(r,this,{connectionId:e,_payload:n,metadata:n.metadata});t=i,this._addConnection(r,t),this.emit("call",i)}else{if(n.type!==ek.Data)return void em.warn(`Received malformed connection type:${n.type}`);let i=new this._serializers[n.serialization](r,this,{connectionId:e,_payload:n,metadata:n.metadata,label:n.label,serialization:n.serialization,reliable:n.reliable});t=i,this._addConnection(r,t),this.emit("connection",i)}for(let n of this._getMessages(e))t.handleMessage(n);break}default:{if(!n)return void em.warn(`You received a malformed message from ${r} of type ${t}`);let i=n.connectionId,s=this.getConnection(r,i);s&&s.peerConnection?s.handleMessage(e):i?this._storeMessage(i,e):em.warn("You received an unrecognized message:",e)}}}_storeMessage(e,t){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(t)}_getMessages(e){let t=this._lostMessages.get(e);return t?(this._lostMessages.delete(e),t):[]}connect(e,t={}){if(t={serialization:"default",...t},this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let n=new this._serializers[t.serialization](e,this,t);return this._addConnection(e,n),n}call(e,t,n={}){if(this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!t)return void em.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");let r=new eB(e,this,{...n,_stream:t});return this._addConnection(e,r),r}_addConnection(e,t){em.log(`add connection ${t.type}:${t.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(t)}_removeConnection(e){let t=this._connections.get(e.peer);if(t){let n=t.indexOf(e);-1!==n&&t.splice(n,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,t){let n=this._connections.get(e);if(!n)return null;for(let e of n)if(e.connectionId===t)return e;return null}_delayedAbort(e,t){setTimeout(()=>{this._abort(e,t)},0)}_abort(e,t){em.error("Aborting!"),this.emitError(e,t),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(em.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let t=this._connections.get(e);if(t)for(let e of t)e.close()}disconnect(){if(this.disconnected)return;let e=this.id;em.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)em.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");else if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);else em.error("In a hurry? We're still trying to make the initial connection!")}listAllPeers(e=e=>{}){this._api.listAllPeers().then(t=>e(t)).catch(e=>this._abort(eR.ServerError,e))}constructor(e,t){let n;if(super(),this._serializers={raw:e$,json:eV,binary:ez,"binary-utf8":ez,default:ez},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?t=e:e&&(n=e.toString()),t={debug:0,host:ef.CLOUD_HOST,port:ef.CLOUD_PORT,path:"/",key:eG.DEFAULT_KEY,token:ef.randomToken(),config:ef.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...t},this._options=t,this._serializers={...this._serializers,...this.options.serializers},"/"===this._options.host&&(this._options.host=window.location.hostname),this._options.path&&("/"!==this._options.path[0]&&(this._options.path="/"+this._options.path),"/"!==this._options.path[this._options.path.length-1]&&(this._options.path+="/")),void 0===this._options.secure&&this._options.host!==ef.CLOUD_HOST?this._options.secure=ef.isSecure():this._options.host==ef.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&em.setLogFunction(this._options.logFunction),em.logLevel=this._options.debug||0,this._api=new eU(t),this._socket=this._createServerConnection(),!ef.supports.audioVideo&&!ef.supports.data)return void this._delayedAbort(eR.BrowserIncompatible,"The current browser does not support WebRTC");if(n&&!ef.validateId(n))return void this._delayedAbort(eR.InvalidID,`ID "${n}" is invalid`);n?this._initialize(n):this._api.retrieveId().then(e=>this._initialize(e)).catch(e=>this._abort(eR.ServerError,e))}}eG.DEFAULT_KEY="peerjs",window.peerjs={Peer:eG,util:ef},window.Peer=eG})();
 </script>
 <script>
-/* Hexhaven rules engine: base game for 3 or 4 players.
+/* Hexhaven rules engine: base game for 3 or 4 players, and the larger game for 5 or 6
+   (bigger island, more cards, and a build phase between turns).
    No DOM access here, so the same code runs in Node for automated tests. */
 'use strict';
 
@@ -542,7 +569,26 @@ const COST = {
   city: { wheat: 2, ore: 3 },
   dev: { sheep: 1, wheat: 1, ore: 1 },
 };
-const DEV_COUNTS = { knight: 14, vp: 5, road: 2, plenty: 2, monopoly: 2 };
+// The standard island for 3 or 4 players, and the larger one for 5 or 6.
+const BOARDS = {
+  std: {
+    tiles: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 },
+    nums: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
+    harbors: ['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore'],
+    harborGaps: [3, 3, 4, 3, 3, 4, 3, 3, 4],
+    cards: 19,
+    dev: { knight: 14, vp: 5, road: 2, plenty: 2, monopoly: 2 },
+  },
+  big: {
+    tiles: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 },
+    nums: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+    harbors: ['any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'sheep', 'wheat', 'ore'],
+    harborGaps: [3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3],
+    cards: 24,
+    dev: { knight: 20, vp: 5, road: 3, plenty: 3, monopoly: 3 },
+  },
+};
+const MAX_PLAYERS = 6;
 const DEV_NAME = { knight: 'Knight', vp: 'Victory Point', road: 'Road Building', plenty: 'Year of Plenty', monopoly: 'Monopoly' };
 const DEV_DESC = {
   knight: 'Move the robber, then steal 1 random resource from a player with a building on its new hex. Three or more knights can earn Largest Army.',
@@ -556,6 +602,8 @@ const SEAT_COLORS = [
   { name: 'Blue', main: '#3b7be0', dark: '#14366e', text: '#7fb0ff' },
   { name: 'Orange', main: '#f2911f', dark: '#7d4505', text: '#ffb65e' },
   { name: 'Green', main: '#33a65a', dark: '#124a25', text: '#66d68d' },
+  { name: 'Purple', main: '#9a5ce6', dark: '#3d1d6b', text: '#c7a3ff' },
+  { name: 'Pearl', main: '#e9edf2', dark: '#56606c', text: '#f4f6f9', ink: '#1c2631', hot: '#7c8794' },
 ];
 const HEX_SIZE = 60;
 const SQ3 = Math.sqrt(3);
@@ -575,13 +623,15 @@ function subRes(a, b) { const o = emptyRes(); RES.forEach(k => (o[k] = (a[k] || 
 function hasRes(have, need) { return RES.every(k => (have[k] || 0) >= (need[k] || 0)); }
 function cleanRes(r) {
   const o = emptyRes();
-  if (r && typeof r === 'object') RES.forEach(k => { const n = Math.floor(+r[k] || 0); o[k] = Math.max(0, Math.min(19, n)); });
+  if (r && typeof r === 'object') RES.forEach(k => { const n = Math.floor(+r[k] || 0); o[k] = Math.max(0, Math.min(BOARDS.big.cards, n)); });
   return o;
 }
 function resText(r) { return RES.filter(k => r[k] > 0).map(k => `${r[k]} {r:${k}}`).join(' '); }
 
-/* ---------- Board topology (fixed for every game) ---------- */
-const TOPO = (() => {
+/* ---------- Board topology (one fixed layout per board size) ---------- */
+// cells: [q, r] axial coordinates in build order. shift moves every hex sideways by that many
+// hex widths so the island is centered (the big board's widest row has an even number of hexes).
+function buildTopo(cells, shift) {
   const hexes = [], vertices = [], edges = [];
   const vMap = new Map(), eMap = new Map();
   const vid = (x, y) => {
@@ -600,18 +650,15 @@ const TOPO = (() => {
     }
     return eMap.get(k);
   };
-  for (let r = -2; r <= 2; r++) {
-    for (let q = -2; q <= 2; q++) {
-      if (Math.abs(q + r) > 2) continue;
-      const x = HEX_SIZE * SQ3 * (q + r / 2), y = HEX_SIZE * 1.5 * r;
-      const h = { id: hexes.length, q, r, x, y, v: [], e: [], nb: [] };
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI / 180) * (60 * k - 90);
-        h.v.push(vid(x + HEX_SIZE * Math.cos(a), y + HEX_SIZE * Math.sin(a)));
-      }
-      for (let k = 0; k < 6; k++) h.e.push(eid(h.v[k], h.v[(k + 1) % 6]));
-      hexes.push(h);
+  for (const [q, r] of cells) {
+    const x = HEX_SIZE * SQ3 * (q + r / 2 + shift), y = HEX_SIZE * 1.5 * r;
+    const h = { id: hexes.length, q, r, x, y, v: [], e: [], nb: [] };
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI / 180) * (60 * k - 90);
+      h.v.push(vid(x + HEX_SIZE * Math.cos(a), y + HEX_SIZE * Math.sin(a)));
     }
+    for (let k = 0; k < 6; k++) h.e.push(eid(h.v[k], h.v[(k + 1) % 6]));
+    hexes.push(h);
   }
   hexes.forEach(h => {
     h.v.forEach(v => vertices[v].hexes.push(h.id));
@@ -628,17 +675,35 @@ const TOPO = (() => {
   const coast = edges.filter(e => e.hexes.length === 1)
     .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x))
     .map(e => e.id);
-  return { hexes, vertices, edges, coast };
-})();
+  // SVG viewBox with room for the harbors around the coast.
+  const xs = vertices.map(v => v.x), ys = vertices.map(v => v.y);
+  const minX = Math.min(...xs) - 72, minY = Math.min(...ys) - 62;
+  const view = [minX, minY, Math.max(...xs) + 72 - minX, Math.max(...ys) + 62 - minY].map(n => Math.round(n));
+  return { hexes, vertices, edges, coast, view };
+}
 
-// Nine harbors spaced around the 30 coastal edges.
-const HARBOR_SLOTS = (() => {
-  const gaps = [3, 3, 4, 3, 3, 4, 3, 3, 4];
+// Harbors spaced around the coast. The gaps add up to the number of coastal edges.
+function harborSlots(topo, gaps) {
   const out = [];
   let i = 1;
-  for (const g of gaps) { out.push(TOPO.coast[i % TOPO.coast.length]); i += g; }
+  for (const g of gaps) { out.push(topo.coast[i % topo.coast.length]); i += g; }
   return out;
+}
+
+const TOPOS = (() => {
+  const std = [], big = [];
+  // 19 hexes in rows of 3, 4, 5, 4, 3.
+  for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) if (Math.abs(q + r) <= 2) std.push([q, r]);
+  // 30 hexes in rows of 3, 4, 5, 6, 5, 4, 3.
+  for (let r = -3; r <= 3; r++) for (let q = -2; q <= 3; q++) if (q + r >= -2 && q + r <= 3) big.push([q, r]);
+  return { std: buildTopo(std, 0), big: buildTopo(big, -0.5) };
 })();
+const HARBORS = { std: harborSlots(TOPOS.std, BOARDS.std.harborGaps), big: harborSlots(TOPOS.big, BOARDS.big.harborGaps) };
+
+// The current board. Every rule and drawing function reads TOPO, so switch it with the game.
+let TOPO = TOPOS.std;
+function boardKind(g) { return g && g.board === 'big' ? 'big' : 'std'; }
+function syncBoard() { TOPO = TOPOS[boardKind(G)]; }
 
 let G = null;
 
@@ -666,36 +731,39 @@ function numbersOk(nums, strict) {
   return true;
 }
 
-function generateBoard() {
-  const base = ['wood', 'wood', 'wood', 'wood', 'brick', 'brick', 'brick', 'sheep', 'sheep', 'sheep', 'sheep',
-    'wheat', 'wheat', 'wheat', 'wheat', 'ore', 'ore', 'ore', 'desert'];
-  const numBase = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+function generateBoard(B) {
+  const base = [];
+  for (const t in B.tiles) for (let i = 0; i < B.tiles[t]; i++) base.push(t);
   let tiles, nums;
   for (let attempt = 0; attempt < 20000; attempt++) {
     tiles = shuffle(base.slice());
-    const ns = shuffle(numBase.slice());
+    const ns = shuffle(B.nums.slice());
     nums = [];
     let j = 0;
-    for (let i = 0; i < 19; i++) nums.push(tiles[i] === 'desert' ? 0 : ns[j++]);
+    for (let i = 0; i < tiles.length; i++) nums.push(tiles[i] === 'desert' ? 0 : ns[j++]);
     if (numbersOk(nums, attempt < 10000)) break;
   }
   return { tiles, nums };
 }
 
 function newGame(cfg) {
-  const board = generateBoard();
-  const types = shuffle(['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
   const n = cfg.players.length;
+  const kind = n >= 5 ? 'big' : 'std';
+  const B = BOARDS[kind];
+  TOPO = TOPOS[kind];
+  const board = generateBoard(B);
+  const types = shuffle(B.harbors.slice());
   const first = Math.floor(Math.random() * n);
   const order = [];
   for (let i = 0; i < n; i++) order.push((first + i) % n);
   const deck = [];
-  for (const t in DEV_COUNTS) for (let i = 0; i < DEV_COUNTS[t]; i++) deck.push(t);
+  for (const t in B.dev) for (let i = 0; i < B.dev[t]; i++) deck.push(t);
   G = {
     version: 1,
+    board: kind,
     cfg: { vpTarget: cfg.vpTarget || 10, speed: cfg.speed || 'normal' },
     hexes: board.tiles.map((res, i) => ({ res, num: board.nums[i] })),
-    harbors: HARBOR_SLOTS.map((e, i) => ({ e, type: types[i] })),
+    harbors: HARBORS[kind].map((e, i) => ({ e, type: types[i] })),
     robber: board.tiles.indexOf('desert'),
     buildings: {},
     roads: {},
@@ -704,14 +772,14 @@ function newGame(cfg) {
       res: emptyRes(), dev: [], knights: 0,
       roadsLeft: 15, settlementsLeft: 5, citiesLeft: 4, lrLen: 0,
     })),
-    bank: { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 },
+    bank: { wood: B.cards, brick: B.cards, sheep: B.cards, wheat: B.cards, ore: B.cards },
     devDeck: shuffle(deck),
     phase: 'setup',
     setupOrder: order.concat(order.slice().reverse()),
     setupIdx: 0,
     setupStep: 'settlement',
     lastSetupV: -1,
-    first, cur: first, turn: 0, stage: 'setup',
+    first, cur: first, turn: 0, stage: 'setup', sbFrom: -1,
     dice: null, rolled: false, devPlayed: false,
     pendingDiscards: {}, stealFrom: [], robberReturn: 'main', freeRoads: 0, rbReturn: 'main',
     longestRoad: -1, largestArmy: -1, winner: -1, offer: null,
@@ -787,8 +855,14 @@ function pay(pid, cost) {
   RES.forEach(k => { const n = cost[k] || 0; G.players[pid].res[k] -= n; G.bank[k] += n; });
 }
 
+// 'special' is the build phase between turns in 5 and 6 player games.
+function buildStage() { return G.stage === 'main' || G.stage === 'special'; }
 function canBuild(pid, what) {
-  if (G.phase !== 'main' || G.stage !== 'main' || pid !== G.cur) return false;
+  if (G.phase !== 'main' || !buildStage() || pid !== G.cur) return false;
+  return buildable(pid, what);
+}
+// Could this player afford and place it right now, ignoring whose turn it is?
+function buildable(pid, what) {
   const p = G.players[pid];
   if (!canAfford(pid, COST[what])) return false;
   if (what === 'road') return p.roadsLeft > 0 && legalRoadSpots(pid).length > 0;
@@ -849,7 +923,8 @@ function updateLargestArmy(pid) {
 }
 
 function checkWin() {
-  if (G.phase !== 'main') return false;
+  // You can only win on your own turn, never in the build phase between turns.
+  if (G.phase !== 'main' || G.stage === 'special') return false;
   const pid = G.cur;
   if (totalVP(pid) >= G.cfg.vpTarget) {
     G.phase = 'over';
@@ -981,7 +1056,7 @@ function victimsAt(h, pid) {
 }
 
 function moveRobber(h) {
-  if (G.phase !== 'main' || G.stage !== 'robber' || h === G.robber || h < 0 || h >= 19) return false;
+  if (G.phase !== 'main' || G.stage !== 'robber' || h === G.robber || !(h >= 0 && h < G.hexes.length)) return false;
   G.robber = h;
   const hx = G.hexes[h];
   log(`{p${G.cur}} moved the robber to ${TERRAIN_NAME[hx.res]}${hx.num ? ' ' + hx.num : ''}.`);
@@ -1012,7 +1087,7 @@ function steal(victim) {
 function buildRoad(e) {
   const pid = G.cur, p = G.players[pid];
   const free = G.stage === 'roadbuild';
-  if (G.phase !== 'main' || (!free && G.stage !== 'main')) return false;
+  if (G.phase !== 'main' || (!free && !buildStage())) return false;
   if (p.roadsLeft <= 0 || !canPlaceRoadAt(pid, e)) return false;
   if (!free) { if (!canAfford(pid, COST.road)) return false; pay(pid, COST.road); }
   G.roads[e] = pid;
@@ -1029,7 +1104,7 @@ function buildRoad(e) {
 
 function buildSettlement(v) {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || p.settlementsLeft <= 0) return false;
+  if (G.phase !== 'main' || !buildStage() || p.settlementsLeft <= 0) return false;
   if (!canAfford(pid, COST.settlement) || !canPlaceSettlementAt(pid, v, false)) return false;
   pay(pid, COST.settlement);
   G.buildings[v] = { p: pid, t: 's' };
@@ -1042,7 +1117,7 @@ function buildSettlement(v) {
 
 function buildCity(v) {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || p.citiesLeft <= 0) return false;
+  if (G.phase !== 'main' || !buildStage() || p.citiesLeft <= 0) return false;
   const b = G.buildings[v];
   if (!b || b.p !== pid || b.t !== 's' || !canAfford(pid, COST.city)) return false;
   pay(pid, COST.city);
@@ -1056,7 +1131,7 @@ function buildCity(v) {
 
 function buyDev() {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || !G.devDeck.length || !canAfford(pid, COST.dev)) return false;
+  if (G.phase !== 'main' || !buildStage() || !G.devDeck.length || !canAfford(pid, COST.dev)) return false;
   pay(pid, COST.dev);
   const t = G.devDeck.pop();
   p.dev.push({ t, turn: G.turn });
@@ -1068,7 +1143,7 @@ function buyDev() {
 /* ---------- Development cards ---------- */
 function devBlockReason(pid, t) {
   if (t === 'vp') return 'Victory Point cards count automatically and are revealed when someone wins.';
-  if (G.phase !== 'main' || pid !== G.cur) return 'You can only play cards on your own turn.';
+  if (G.phase !== 'main' || pid !== G.cur || G.stage === 'special') return 'You can only play cards on your own turn.';
   if (G.devPlayed) return 'You already played a development card this turn.';
   if (!['preroll', 'main'].includes(G.stage)) return 'Finish the current step first.';
   const p = G.players[pid];
@@ -1203,11 +1278,41 @@ function domesticTrade(from, to, give, get) {
 }
 
 /* ---------- Turn flow ---------- */
+// With 5 or 6 players a build phase follows every turn: each other player, in turn order, may
+// build or buy development cards (no trading, no playing development cards), then the next turn
+// starts. G.cur is the builder during it and G.sbFrom is the player whose turn just ended.
+// Ending your build phase also goes through endTurn, so the End turn button and bots need nothing new.
 function endTurn() {
-  if (G.phase !== 'main' || G.stage !== 'main') return false;
+  if (G.phase !== 'main') return false;
+  if (G.stage === 'special') return nextBuilder();
+  if (G.stage !== 'main') return false;
   G.offer = null;
   G.trade = null;
-  G.cur = (G.cur + 1) % G.players.length;
+  if (G.players.length >= 5) { G.sbFrom = G.cur; return nextBuilder(); }
+  return startTurn((G.cur + 1) % G.players.length);
+}
+
+// Players who cannot build anything, or who are disconnected, are skipped.
+function canSpecialBuild(pid) {
+  return !G.players[pid].away && ['city', 'settlement', 'road', 'dev'].some(w => buildable(pid, w));
+}
+
+function nextBuilder() {
+  const n = G.players.length;
+  for (let p = (G.cur + 1) % n; p !== G.sbFrom; p = (p + 1) % n) {
+    if (canSpecialBuild(p)) {
+      G.cur = p;
+      G.stage = 'special';
+      G.botActs = 0;
+      return true;
+    }
+  }
+  return startTurn((G.sbFrom + 1) % n);
+}
+
+function startTurn(pid) {
+  G.cur = pid;
+  G.sbFrom = -1;
   G.turn++;
   G.stage = 'preroll';
   G.rolled = false;
@@ -1582,6 +1687,24 @@ function botMain(pid) {
   return endTurn();
 }
 
+// Build phase between turns (5 and 6 players): build what helps, no trades, no development cards.
+function botSpecial(pid) {
+  const p = G.players[pid];
+  if (++G.botActs > 20) return endTurn();
+  const goals = scoreGoals(botGoals(pid), p.res);
+  const primary = goals[0];
+  if (primary && canAfford(pid, primary.cost) && doGoal(primary)) return true;
+  const total = sumRes(p.res);
+  const baseMiss = primary ? missing(p.res, primary.cost) : 0;
+  for (const g of goals.slice(1)) {
+    if (!canAfford(pid, g.cost)) continue;
+    const after = subRes(p.res, g.cost);
+    // Same test as on its own turn, plus: spend down a big hand before someone rolls a 7.
+    if ((missing(after, primary.cost) <= baseMiss || total > 7) && doGoal(g)) return true;
+  }
+  return endTurn();
+}
+
 // One bot action. Returns true if something happened.
 function botStep() {
   if (!G || G.phase === 'over' || G.offer) return false;
@@ -1610,6 +1733,7 @@ function botStep() {
       return true;
     }
     case 'main': return botMain(pid);
+    case 'special': return botSpecial(pid);
   }
   return false;
 }
@@ -1659,15 +1783,29 @@ function executeTrade(pid) {
 const NET_PREFIX = 'hexhaven2-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BOT_NAMES = ['Mara', 'Otto', 'Juno', 'Ivo', 'Sela', 'Bram'];
-const NET = { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, name: '', status: '', error: '', lobby: null, started: false };
+const NET = { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, name: '', status: '', error: '', lobby: null, started: false, joinTimer: null };
+
+// How browsers find each other. STUN is enough on most home networks. Some networks (certain ISPs,
+// phone hotspots, VPNs, work or school wifi) block direct connections, and then only a TURN relay
+// works. The relay servers built into PeerJS no longer exist, so a relay has to be added here
+// (or passed in the page address: ?turn=turn:HOST:PORT&turnuser=NAME&turnpass=SECRET).
+const STUN_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const TURN_SERVERS = [];
+const CANT_REACH = 'Could not reach the host. Check that their game tab is still open. If it is, your network may be blocking the connection: try another wifi or a phone hotspot, or turn off your VPN.';
 
 function peerOptions() {
   const q = new URLSearchParams(location.search);
+  const ice = STUN_SERVERS.concat(TURN_SERVERS);
+  if (q.get('turn')) ice.push({ urls: q.get('turn'), username: q.get('turnuser') || '', credential: q.get('turnpass') || '' });
+  const config = { iceServers: ice };
+  if (q.get('relay') === '1') config.iceTransportPolicy = 'relay'; // testing: force every connection through the relay
   if (q.get('peerhost')) {
-    return { host: q.get('peerhost'), port: +(q.get('peerport') || 9000), path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0 };
+    return { host: q.get('peerhost'), port: +(q.get('peerport') || 9000), path: q.get('peerpath') || '/', secure: q.get('peersecure') === '1', debug: 0, config };
   }
-  return { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 0 };
+  return { host: '0.peerjs.com', port: 443, path: '/', secure: true, debug: 0, config };
 }
+// How long a friend waits for the host before being told what to try. ?jointimeout=MS shortens it for tests.
+function joinWait() { return +new URLSearchParams(location.search).get('jointimeout') || 20000; }
 function newCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
 function myToken() {
   let t = load('hexhaven.token');
@@ -1677,7 +1815,8 @@ function myToken() {
 function cleanName(s) { return String(s || '').replace(/[^\p{L}\p{N} ._'-]/gu, '').trim().slice(0, 16) || 'Player'; }
 function netStop() {
   try { if (NET.peer) NET.peer.destroy(); } catch (e) { /* already closed */ }
-  Object.assign(NET, { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, status: '', error: '', lobby: null, started: false });
+  clearTimeout(NET.joinTimer);
+  Object.assign(NET, { role: null, code: '', peer: null, conns: [], conn: null, seat: 0, status: '', error: '', lobby: null, started: false, joinTimer: null });
 }
 function online() { return !!NET.role && NET.started; }
 
@@ -1685,7 +1824,8 @@ function online() { return !!NET.role && NET.started; }
 function hostCreate(name, n, vp, speed) {
   netStop();
   NET.role = 'host'; NET.seat = 0; NET.name = cleanName(name); NET.status = 'connecting';
-  NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }, { kind: 'open' }, { kind: 'open' }, { kind: 'open' }] };
+  NET.lobby = { n, vp, speed, seats: [{ kind: 'host', name: NET.name, token: myToken() }] };
+  while (NET.lobby.seats.length < MAX_PLAYERS) NET.lobby.seats.push({ kind: 'open' });
   openHostPeer(newCode());
 }
 
@@ -1837,6 +1977,17 @@ function clientJoin(name, code) {
     NET.error = err.type === 'peer-unavailable' ? `No open room with code ${NET.code}. Check the code with your host.` : netErrorText(err);
     refresh();
   });
+  // Without this, a connection that can never form (a blocked network) leaves "Connecting..." up forever.
+  clearTimeout(NET.joinTimer);
+  NET.joinTimer = setTimeout(() => { if (!NET.lobby && !NET.started) joinFailed(); }, joinWait());
+}
+
+// The connection to the host never formed or broke before the host answered.
+function joinFailed(msg) {
+  if (NET.role !== 'client' || NET.status === 'error') return;
+  NET.status = 'error';
+  NET.error = msg || CANT_REACH;
+  refresh();
 }
 
 function connectToHost() {
@@ -1845,19 +1996,28 @@ function connectToHost() {
   conn.on('open', () => { NET.status = 'joined'; NET.error = ''; conn.send({ t: 'hello', name: NET.name, token: myToken() }); refresh(); });
   conn.on('data', d => { NET.lastHost = Date.now(); clientOnData(d); });
   NET.lastHost = Date.now();
-  conn.on('close', () => { if (NET.role === 'client') { NET.status = 'lost'; refresh(); } });
+  conn.on('close', () => {
+    if (NET.role !== 'client' || NET.conn !== conn) return;
+    if (!NET.lobby && !NET.started) joinFailed();
+    else if (NET.status !== 'error') { NET.status = 'lost'; refresh(); }
+  });
+  conn.on('error', () => { if (NET.conn === conn && !NET.lobby && !NET.started) joinFailed(); });
 }
 
 function clientOnData(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'ping') { netSend({ t: 'pong' }); return; }
-  if (d.t === 'welcome') { NET.seat = d.seat; NET.status = 'joined'; }
-  else if (d.t === 'reject') { NET.status = 'error'; NET.error = d.why; }
+  if (d.t === 'welcome') { NET.seat = d.seat; NET.status = 'joined'; NET.error = ''; clearTimeout(NET.joinTimer); }
+  else if (d.t === 'reject') {
+    NET.status = 'error'; NET.error = String(d.why || 'The host turned the request down.'); clearTimeout(NET.joinTimer);
+    if (!NET.started) NET.lobby = null; // show the reason instead of a lobby you are no longer in
+  }
   else if (d.t === 'lobby') { NET.lobby = d.lobby; NET.seat = d.seat; if (!NET.started) UI.modal = 'lobby'; }
   else if (d.t === 'state') {
     if (!NET.started) { UI.lastRollSeq = null; UI.prevHand = null; UI.prevDev = null; UI.known = null; }
     NET.started = true;
     G = d.G;
+    syncBoard();
     if (UI.modal === 'lobby' || UI.modal === 'newgame') UI.modal = null;
     UI.preview = false;
   }
@@ -1898,7 +2058,9 @@ const SETUP_KEY = 'hexhaven.setup.v2';
 const SPEED_MS = { fast: 250, normal: 650, slow: 1200 };
 const SPEED_NEXT = { fast: 'normal', normal: 'slow', slow: 'fast' };
 const SPEED_LABEL = { fast: 'Fast', normal: 'Normal', slow: 'Slow' };
-const SLOT_ORDER = ['bl', 'tl', 'tr', 'br'];
+const PLAYER_OPTS = [[3, '3'], [4, '4'], [5, '5'], [6, '6']];
+// Seats clockwise around the screen, starting with you at the bottom left.
+const SLOT_ORDERS = { 3: ['bl', 'tl', 'tr'], 4: ['bl', 'tl', 'tr', 'br'], 5: ['bl', 'tl', 'tr', 'mr', 'br'], 6: ['bl', 'ml', 'tl', 'tr', 'mr', 'br'] };
 const SETTLE_PATH = 'M-10 9V-2.5L0-12l10 9.5V9z';
 const CITY_PATH = 'M-15 10V-1.5l7-7 7 7V-5.5h15V10z';
 const ROBBER_BODY = 'M-9 15c0-9 3-15 9-16 6 1 9 7 9 16z';
@@ -2042,6 +2204,8 @@ function boardSig() { return G.hexes.map(h => h.res + h.num).join() + '|' + G.ha
 function renderStatic() {
   const svg = $('#board');
   svg.innerHTML = '';
+  svg.setAttribute('viewBox', TOPO.view.join(' '));
+  svg.style.setProperty('--board-ratio', `${TOPO.view[2]} / ${TOPO.view[3]}`);
   const ly = {};
   ['Beach', 'Harbor', 'Tiles', 'Dim', 'Fx', 'Roads', 'Build', 'Robber', 'Hot'].forEach(n => (ly[n] = el('g', { id: 'ly' + n }, svg)));
   TOPO.hexes.forEach(h => el('polygon', { points: hexPoints(h.x, h.y, HEX_SIZE), class: 'beach' }, ly.Beach));
@@ -2133,7 +2297,7 @@ function hotSpots(pid) {
   if (G.phase === 'setup') return G.setupStep === 'settlement' ? { v: legalSettlementSpots(pid, true) } : { e: legalRoadSpots(pid, G.lastSetupV) };
   if (G.stage === 'robber') return { h: G.hexes.map((_, i) => i).filter(i => i !== G.robber) };
   if (G.stage === 'roadbuild') return { e: legalRoadSpots(pid) };
-  if (G.stage === 'main') {
+  if (buildStage()) {
     if (UI.mode === 'road') return { e: legalRoadSpots(pid) };
     if (UI.mode === 'settlement') return { v: legalSettlementSpots(pid, false) };
     if (UI.mode === 'city') return { c: legalCitySpots(pid) };
@@ -2146,7 +2310,7 @@ function renderHot() {
   ly.innerHTML = '';
   if (!myTurn() || currentModal()) return;
   const pid = G.cur;
-  ly.setAttribute('style', `--pc:${pc(pid).main}`);
+  ly.setAttribute('style', `--pc:${pc(pid).hot || pc(pid).main}`);
   const s = hotSpots(pid);
   if (!s) return;
   (s.h || []).forEach(i => {
@@ -2199,7 +2363,8 @@ function playerCard(p, vw) {
   ].join('');
   const badges = (G.longestRoad === p.id ? `<span class="badge">${icon('road')}Longest Road</span>` : '') +
     (G.largestArmy === p.id ? `<span class="badge">${icon('knight')}Largest Army</span>` : '');
-  const turn = isCur ? `<div class="turnflag">${p.bot ? 'Thinking<span class="dots"><i></i><i></i><i></i></span>' : p.id === vw ? 'Your turn' : 'Their turn'}</div>` : '';
+  const building = G.stage === 'special';
+  const turn = isCur ? `<div class="turnflag">${p.bot ? 'Thinking<span class="dots"><i></i><i></i><i></i></span>' : building ? 'Building' : p.id === vw ? 'Your turn' : 'Their turn'}</div>` : '';
   let pill = '';
   const tr = G.trade;
   if (tr && tr.from !== p.id && tr.resp[p.id]) {
@@ -2210,7 +2375,7 @@ function playerCard(p, vw) {
     else pill = '<span class="tpill ask">Deciding<span class="dots"><i></i><i></i><i></i></span></span>';
   } else if (tr && tr.from === p.id) pill = '<span class="tpill ask">Offering a trade</span>';
   const cover = NET.role === 'host' && p.away && !p.bot ? `<button class="btn sm" data-act="cover" data-p="${p.id}">Let a bot play for now</button>` : '';
-  return `<div class="pcard ${isCur ? 'cur' : ''} ${p.id === vw ? 'me' : ''} ${p.away ? 'away' : ''}" style="--pc:${c.main};--pcd:${c.dark}">
+  return `<div class="pcard ${isCur ? 'cur' : ''} ${p.id === vw ? 'me' : ''} ${p.away ? 'away' : ''}" style="--pc:${c.main};--pcd:${c.dark};--pci:${c.ink || '#fff'}">
     <div class="pc-head">
       <div class="av">${esc(p.name.slice(0, 1).toUpperCase())}</div>
       <div class="pc-name"><div class="nm">${esc(p.name)}</div><div class="tags">${tags}</div></div>
@@ -2226,10 +2391,11 @@ function playerCard(p, vw) {
   </div>`;
 }
 function renderSlots(vw) {
-  const n = G.players.length, base = homeSeat();
-  const html = { bl: '', tl: '', tr: '', br: '' };
-  G.players.forEach(p => { html[SLOT_ORDER[(p.id - base + n) % n]] = playerCard(p, vw); });
+  const n = G.players.length, base = homeSeat(), order = SLOT_ORDERS[n];
+  const html = { bl: '', ml: '', tl: '', tr: '', mr: '', br: '' };
+  G.players.forEach(p => { html[order[(p.id - base + n) % n]] = playerCard(p, vw); });
   for (const k in html) setHTML('#slot-' + k, html[k]);
+  document.body.classList.toggle('crowd', n >= 5);
 }
 
 function renderFeed(vw) {
@@ -2260,6 +2426,7 @@ function statusText() {
     const p = G.players[G.cur];
     if (p.away && !p.bot) return `Waiting for ${pname(G.cur)} to reconnect`;
     if (G.phase === 'setup') return `${pname(G.cur)} is placing a ${G.setupStep}`;
+    if (G.stage === 'special') return `${pname(G.cur)} may build before the next turn`;
     return `${pname(G.cur)} is playing`;
   }
   if (G.phase === 'setup') {
@@ -2271,6 +2438,9 @@ function statusText() {
     case 'robber': return 'Click a hex to move the robber';
     case 'steal': return 'Choose who to rob';
     case 'roadbuild': return `Place ${G.freeRoads} free road${G.freeRoads > 1 ? 's' : ''}`;
+    case 'special':
+      if (UI.mode) return `Click a glowing spot for your ${UI.mode} (Esc cancels)`;
+      return 'Build phase: build or buy a card, then click Done';
     case 'main':
       if (UI.mode) return `Click a glowing spot for your ${UI.mode} (Esc cancels)`;
       if (G.trade && G.trade.from === G.cur) {
@@ -2369,11 +2539,12 @@ function renderActions() {
       ${icon(ic)}<span>${label}</span><span class="costs">${costIcons(COST[what])}</span></button>`;
   };
   const mainOk = can && G.stage === 'main';
+  const sbOk = can && G.stage === 'special';
   const box = $('#actions');
   box.style.setProperty('--pc', can ? pc(pid).main : '#f4c04e');
   setHTML(box, `${b('road', 'Road', 'road')}${b('settlement', 'Settlement', 'house')}${b('city', 'City', 'city')}${b('dev', 'Dev card', 'dev')}
-    <button class="btn wide ${UI.tradeOpen && mainOk ? 'active' : ''}" data-act="trade" ${mainOk ? '' : 'disabled'} title="Trade (T)">${icon('trade')}<span>Trade</span>${G.trade && G.trade.from === pid && mainOk ? '<i class="pingdot"></i>' : ''}</button>
-    <button class="btn wide primary" data-act="end" ${mainOk ? '' : 'disabled'} title="End turn (E)">${icon('next')}<span>End turn</span></button>`);
+    <button class="btn wide ${UI.tradeOpen && mainOk ? 'active' : ''}" data-act="trade" ${mainOk ? '' : 'disabled'} title="${sbOk ? 'No trading in the build phase' : 'Trade (T)'}">${icon('trade')}<span>Trade</span>${G.trade && G.trade.from === pid && mainOk ? '<i class="pingdot"></i>' : ''}</button>
+    <button class="btn wide primary ${sbOk ? 'ready' : ''}" data-act="end" ${mainOk || sbOk ? '' : 'disabled'} title="${sbOk ? 'Finish building (E)' : 'End turn (E)'}">${icon(sbOk ? 'check' : 'next')}<span>${sbOk ? 'Done' : 'End turn'}</span></button>`);
 }
 
 /* ---------- trade panel: build offers, answer offers ---------- */
@@ -2540,7 +2711,8 @@ const MODALS = {
   },
   pass() {
     const a = actor();
-    const why = G.stage === 'discard' ? 'A 7 was rolled and this hand must discard.' : G.offer ? 'A trade offer is waiting for this hand.' : 'Their turn is starting.';
+    const why = G.stage === 'discard' ? 'A 7 was rolled and this hand must discard.' : G.offer ? 'A trade offer is waiting for this hand.'
+      : G.stage === 'special' ? 'They can build before the next turn.' : 'Their turn is starting.';
     return `<h2>Pass to ${pname(a)}</h2><p class="muted">${why} Other hands stay hidden.</p>
       <div class="mfoot"><button class="btn primary" data-act="reveal">Show ${pname(a)}'s hand</button></div>`;
   },
@@ -2588,7 +2760,7 @@ const MODALS = {
     const canCancel = G && !UI.preview;
     const foot = btn => `<div class="mfoot">${canCancel ? '<button class="btn" data-act="closeModal">Back to game</button>' : ''}${btn}</div>`;
     const common = `<div class="opts">
-        <label>Players ${seg('setN', s.n, [[3, '3'], [4, '4']])}</label>
+        <label>Players ${seg('setN', s.n, PLAYER_OPTS)}</label>
         <label>Points to win <select data-field="vp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === s.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Bot speed <select data-field="speed">${['fast', 'normal', 'slow'].map(v => `<option value="${v}" ${v === s.speed ? 'selected' : ''}>${SPEED_LABEL[v]}</option>`).join('')}</select></label></div>`;
     let body;
@@ -2618,10 +2790,13 @@ const MODALS = {
     const host = NET.role === 'host';
     const L = host ? publicLobby() : NET.lobby;
     if (!L) {
+      const retry = NET.error && NET.role === 'client' && (UI.setup.name || '').trim() && /^[A-Z0-9]{5}$/.test(UI.setup.code || '');
       return `<h2>Joining room ${esc(NET.code)}</h2><p class="${NET.error ? 'warn' : 'muted'}">${NET.error ? esc(NET.error) : 'Connecting...'}</p>
-        <div class="mfoot"><button class="btn" data-act="leave">Back</button></div>`;
+        <div class="mfoot"><button class="btn" data-act="leave">Back</button>${retry ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
     }
-    const st = host ? (NET.status === 'open' ? '<span class="ok">Room open</span>' : NET.status === 'error' ? `<span class="bad">${esc(NET.error)}</span>` : '<span class="muted">Opening room...</span>') : '<span class="muted">Waiting for the host to start</span><span class="dots"><i></i><i></i><i></i></span>';
+    const lost = !host && NET.status === 'lost';
+    const st = host ? (NET.status === 'open' ? '<span class="ok">Room open</span>' : NET.status === 'error' ? `<span class="bad">${esc(NET.error)}</span>` : '<span class="muted">Opening room...</span>')
+      : lost ? '<span class="bad">Lost the connection to the host.</span>' : '<span class="muted">Waiting for the host to start</span><span class="dots"><i></i><i></i><i></i></span>';
     const rows = L.seats.slice(0, L.n).map((s, i) => {
       let right;
       if (s.kind === 'host') right = '<span class="tag you">HOST</span>';
@@ -2636,9 +2811,9 @@ const MODALS = {
         ${host ? `<div class="rc-btns">${inviteLink(L.code || NET.code) ? `<button class="btn primary" data-act="copyInvite">${icon('link')}Copy invite link</button>` : ''}<button class="btn" data-act="copyCode">${icon('copy')}Copy code</button></div>` : ''}</div>
       <p class="muted xs">${host ? (inviteLink(L.code || NET.code) ? 'Text the invite link to your friends. It opens the game with this room already filled in.' : 'Share the code. Friends open this file, choose Join online, and type it in. Invite links work once the game is on a website.') : 'You are in. The host picks when to start.'}</p>
       <div class="statusline">${st}</div>
-      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, [[3, '3'], [4, '4']])}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
+      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, PLAYER_OPTS)}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
       <div class="seats">${rows}</div>
-      <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : ''}</div>`;
+      <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : lost ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
   },
   resume() {
     return `<h2>Resume your online game?</h2>
@@ -2647,6 +2822,7 @@ const MODALS = {
   },
   rules() {
     const cost = (k, label) => `<div class="costrow"><b>${label}</b><span class="grow"></span>${costIcons(COST[k])}</div>`;
+    const D = BOARDS[boardKind(G)].dev;
     return `<h2>How to play</h2><div class="rules">
       <p>Be the first to reach <b>${G ? G.cfg.vpTarget : 10} victory points</b> on your own turn.</p>
       <h3>Setup</h3><ul><li>In turn order, everyone places a settlement and a road. Then in reverse order, a second settlement and road.</li>
@@ -2665,9 +2841,12 @@ const MODALS = {
       <h3>Trading</h3><ul><li>Bank: 4 of a kind for 1. Generic harbor: 3 for 1. Special harbor: 2 of its resource for 1.</li>
       <li>Players can trade any mix of cards, but only with the player whose turn it is.</li>
       <li>If the bank cannot pay everyone a resource, nobody gets it that roll (unless only one player is owed).</li></ul>
-      <h3>Development cards</h3><ul><li><b>Knight</b> (14): move the robber and steal.</li><li><b>Road Building</b> (2): 2 free roads.</li>
-      <li><b>Year of Plenty</b> (2): take any 2 resources.</li><li><b>Monopoly</b> (2): take all of one resource from everyone.</li>
-      <li><b>Victory Point</b> (5): 1 hidden point each.</li></ul>
+      <h3>Development cards</h3><ul><li><b>Knight</b> (${D.knight}): move the robber and steal.</li><li><b>Road Building</b> (${D.road}): 2 free roads.</li>
+      <li><b>Year of Plenty</b> (${D.plenty}): take any 2 resources.</li><li><b>Monopoly</b> (${D.monopoly}): take all of one resource from everyone.</li>
+      <li><b>Victory Point</b> (${D.vp}): 1 hidden point each.</li></ul>
+      <h3>5 or 6 players</h3><ul><li>A bigger island: 30 hexes, 11 harbors, 24 of each resource and 34 development cards.</li>
+      <li><b>Build phase:</b> after each turn, the other players take turns to build or buy development cards with the cards in their hand. No trading and no playing development cards. Click <b>Done</b> when you are finished.</li>
+      <li>You can only win on your own turn. Points you reach in a build phase count when your turn begins.</li></ul>
       <h3>Keys</h3><ul><li><b>R</b> roll, <b>E</b> end turn, <b>T</b> trade, <b>F</b> full screen, <b>Esc</b> cancel or close.</li></ul></div>
       <div class="mfoot"><button class="btn primary" data-act="closeModal">Got it</button></div>`;
   },
@@ -2677,7 +2856,7 @@ const MODALS = {
 function render(forceModal) {
   if (!G) { renderModal(forceModal); return; }
   if (UI.boardSig !== boardSig()) renderStatic();
-  if (UI.mode && (!myTurn() || G.stage !== 'main' || !canBuild(G.cur, UI.mode))) UI.mode = null;
+  if (UI.mode && (!myTurn() || !buildStage() || !canBuild(G.cur, UI.mode))) UI.mode = null;
   if (UI.tradeOpen && !(myTurn() && G.stage === 'main')) UI.tradeOpen = false;
   if (G.players[G.cur]) RES.forEach(r => { UI.give[r] = Math.max(0, Math.min(UI.give[r], G.players[G.cur].res[r])); });
   const vw = viewer();
@@ -2731,8 +2910,14 @@ function clickEdge(e) {
 function defaultSetup() {
   return {
     n: 4, vp: 10, speed: 'normal', name: 'You', code: '',
-    seats: [{ name: 'You', bot: false }, { name: 'Mara', bot: true }, { name: 'Otto', bot: true }, { name: 'Juno', bot: true }],
+    seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
+}
+// Older saved setups had 4 seats: keep their names and fill the rest from the defaults.
+function loadSetup() {
+  const d = defaultSetup(), s = load(SETUP_KEY);
+  if (!s || !Array.isArray(s.seats) || s.seats.length < 4) return d;
+  return { ...d, ...s, n: Math.min(MAX_PLAYERS, Math.max(3, +s.n || 4)), seats: d.seats.map((x, i) => s.seats[i] || x) };
 }
 function cfgFromSetup(s) {
   return {
@@ -2751,7 +2936,7 @@ function saveSetup() { store(SETUP_KEY, UI.setup); }
 
 const ACTS = {
   roll() { if (myTurn() && G.stage === 'preroll') act('roll'); },
-  end() { if (myTurn() && G.stage === 'main') { UI.mode = null; act('end'); } },
+  end() { if (myTurn() && buildStage()) { UI.mode = null; act('end'); } },
   build(t) {
     if (!myTurn()) return;
     const m = t.dataset.m;
@@ -2819,7 +3004,11 @@ const ACTS = {
   cover(t) { const p = G.players[+t.dataset.p]; if (p && p.away) { p.bot = true; p.botCover = true; log(`A bot is playing for {p${p.id}} until they return.`); render(true); } },
   // menu
   menuTab(t) { UI.menuTab = t.dataset.t; render(true); },
-  setN(t) { UI.setup.n = +t.dataset.v; render(true); },
+  setN(t) {
+    UI.setup.n = +t.dataset.v;
+    if (UI.preview) newGame(cfgFromSetup(UI.setup)); // show the island size behind the menu
+    render(true);
+  },
   seatType(t) { UI.setup.seats[+t.dataset.i].bot = t.dataset.v === '1'; render(true); },
   start() {
     saveSetup();
@@ -2859,10 +3048,13 @@ const ACTS = {
   lobbyN(t) {
     const L = NET.lobby;
     L.n = +t.dataset.v;
-    if (L.n === 3 && L.seats[3].kind === 'remote') {
-      const c = NET.conns.find(x => x.seat === 3);
-      if (c) { c.send({ t: 'reject', why: 'The host changed the room to 3 players.' }); setTimeout(() => c.close(), 300); }
-      L.seats[3] = { kind: 'open' };
+    // Anyone sitting in a seat that no longer exists is told why and let go.
+    for (let i = L.n; i < L.seats.length; i++) {
+      if (L.seats[i].kind !== 'remote') continue;
+      const c = NET.conns.find(x => x.seat === i);
+      if (c) { c.send({ t: 'reject', why: `The host changed the room to ${L.n} players.` }); setTimeout(() => c.close(), 300); }
+      NET.conns = NET.conns.filter(x => x !== c);
+      L.seats[i] = { kind: 'open' };
     }
     broadcastLobby(); render(true);
   },
@@ -2945,8 +3137,7 @@ function bindEvents() {
 }
 
 function init() {
-  const s = load(SETUP_KEY);
-  UI.setup = s && s.seats && s.seats.length === 4 ? { ...defaultSetup(), ...s } : defaultSetup();
+  UI.setup = loadSetup();
   bindEvents();
   const inv = /[#&]join=([A-Za-z0-9]{5})/.exec(location.hash);
   if (inv) {
@@ -2963,8 +3154,9 @@ function init() {
     return;
   }
   const saved = load(SAVE_KEY);
-  if (saved && saved.version === 1 && Array.isArray(saved.players) && saved.hexes && saved.hexes.length === 19) {
+  if (saved && saved.version === 1 && Array.isArray(saved.players) && saved.hexes && saved.hexes.length === TOPOS[boardKind(saved)].hexes.length) {
     G = saved;
+    syncBoard();
     if (G.net && G.phase !== 'over') UI.modal = 'resume';
     else delete G.net;
   } else {

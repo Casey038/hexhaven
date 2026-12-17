@@ -8,7 +8,9 @@ const SETUP_KEY = 'hexhaven.setup.v2';
 const SPEED_MS = { fast: 250, normal: 650, slow: 1200 };
 const SPEED_NEXT = { fast: 'normal', normal: 'slow', slow: 'fast' };
 const SPEED_LABEL = { fast: 'Fast', normal: 'Normal', slow: 'Slow' };
-const SLOT_ORDER = ['bl', 'tl', 'tr', 'br'];
+const PLAYER_OPTS = [[3, '3'], [4, '4'], [5, '5'], [6, '6']];
+// Seats clockwise around the screen, starting with you at the bottom left.
+const SLOT_ORDERS = { 3: ['bl', 'tl', 'tr'], 4: ['bl', 'tl', 'tr', 'br'], 5: ['bl', 'tl', 'tr', 'mr', 'br'], 6: ['bl', 'ml', 'tl', 'tr', 'mr', 'br'] };
 const SETTLE_PATH = 'M-10 9V-2.5L0-12l10 9.5V9z';
 const CITY_PATH = 'M-15 10V-1.5l7-7 7 7V-5.5h15V10z';
 const ROBBER_BODY = 'M-9 15c0-9 3-15 9-16 6 1 9 7 9 16z';
@@ -152,6 +154,8 @@ function boardSig() { return G.hexes.map(h => h.res + h.num).join() + '|' + G.ha
 function renderStatic() {
   const svg = $('#board');
   svg.innerHTML = '';
+  svg.setAttribute('viewBox', TOPO.view.join(' '));
+  svg.style.setProperty('--board-ratio', `${TOPO.view[2]} / ${TOPO.view[3]}`);
   const ly = {};
   ['Beach', 'Harbor', 'Tiles', 'Dim', 'Fx', 'Roads', 'Build', 'Robber', 'Hot'].forEach(n => (ly[n] = el('g', { id: 'ly' + n }, svg)));
   TOPO.hexes.forEach(h => el('polygon', { points: hexPoints(h.x, h.y, HEX_SIZE), class: 'beach' }, ly.Beach));
@@ -243,7 +247,7 @@ function hotSpots(pid) {
   if (G.phase === 'setup') return G.setupStep === 'settlement' ? { v: legalSettlementSpots(pid, true) } : { e: legalRoadSpots(pid, G.lastSetupV) };
   if (G.stage === 'robber') return { h: G.hexes.map((_, i) => i).filter(i => i !== G.robber) };
   if (G.stage === 'roadbuild') return { e: legalRoadSpots(pid) };
-  if (G.stage === 'main') {
+  if (buildStage()) {
     if (UI.mode === 'road') return { e: legalRoadSpots(pid) };
     if (UI.mode === 'settlement') return { v: legalSettlementSpots(pid, false) };
     if (UI.mode === 'city') return { c: legalCitySpots(pid) };
@@ -256,7 +260,7 @@ function renderHot() {
   ly.innerHTML = '';
   if (!myTurn() || currentModal()) return;
   const pid = G.cur;
-  ly.setAttribute('style', `--pc:${pc(pid).main}`);
+  ly.setAttribute('style', `--pc:${pc(pid).hot || pc(pid).main}`);
   const s = hotSpots(pid);
   if (!s) return;
   (s.h || []).forEach(i => {
@@ -309,7 +313,8 @@ function playerCard(p, vw) {
   ].join('');
   const badges = (G.longestRoad === p.id ? `<span class="badge">${icon('road')}Longest Road</span>` : '') +
     (G.largestArmy === p.id ? `<span class="badge">${icon('knight')}Largest Army</span>` : '');
-  const turn = isCur ? `<div class="turnflag">${p.bot ? 'Thinking<span class="dots"><i></i><i></i><i></i></span>' : p.id === vw ? 'Your turn' : 'Their turn'}</div>` : '';
+  const building = G.stage === 'special';
+  const turn = isCur ? `<div class="turnflag">${p.bot ? 'Thinking<span class="dots"><i></i><i></i><i></i></span>' : building ? 'Building' : p.id === vw ? 'Your turn' : 'Their turn'}</div>` : '';
   let pill = '';
   const tr = G.trade;
   if (tr && tr.from !== p.id && tr.resp[p.id]) {
@@ -320,7 +325,7 @@ function playerCard(p, vw) {
     else pill = '<span class="tpill ask">Deciding<span class="dots"><i></i><i></i><i></i></span></span>';
   } else if (tr && tr.from === p.id) pill = '<span class="tpill ask">Offering a trade</span>';
   const cover = NET.role === 'host' && p.away && !p.bot ? `<button class="btn sm" data-act="cover" data-p="${p.id}">Let a bot play for now</button>` : '';
-  return `<div class="pcard ${isCur ? 'cur' : ''} ${p.id === vw ? 'me' : ''} ${p.away ? 'away' : ''}" style="--pc:${c.main};--pcd:${c.dark}">
+  return `<div class="pcard ${isCur ? 'cur' : ''} ${p.id === vw ? 'me' : ''} ${p.away ? 'away' : ''}" style="--pc:${c.main};--pcd:${c.dark};--pci:${c.ink || '#fff'}">
     <div class="pc-head">
       <div class="av">${esc(p.name.slice(0, 1).toUpperCase())}</div>
       <div class="pc-name"><div class="nm">${esc(p.name)}</div><div class="tags">${tags}</div></div>
@@ -336,10 +341,11 @@ function playerCard(p, vw) {
   </div>`;
 }
 function renderSlots(vw) {
-  const n = G.players.length, base = homeSeat();
-  const html = { bl: '', tl: '', tr: '', br: '' };
-  G.players.forEach(p => { html[SLOT_ORDER[(p.id - base + n) % n]] = playerCard(p, vw); });
+  const n = G.players.length, base = homeSeat(), order = SLOT_ORDERS[n];
+  const html = { bl: '', ml: '', tl: '', tr: '', mr: '', br: '' };
+  G.players.forEach(p => { html[order[(p.id - base + n) % n]] = playerCard(p, vw); });
   for (const k in html) setHTML('#slot-' + k, html[k]);
+  document.body.classList.toggle('crowd', n >= 5);
 }
 
 function renderFeed(vw) {
@@ -370,6 +376,7 @@ function statusText() {
     const p = G.players[G.cur];
     if (p.away && !p.bot) return `Waiting for ${pname(G.cur)} to reconnect`;
     if (G.phase === 'setup') return `${pname(G.cur)} is placing a ${G.setupStep}`;
+    if (G.stage === 'special') return `${pname(G.cur)} may build before the next turn`;
     return `${pname(G.cur)} is playing`;
   }
   if (G.phase === 'setup') {
@@ -381,6 +388,9 @@ function statusText() {
     case 'robber': return 'Click a hex to move the robber';
     case 'steal': return 'Choose who to rob';
     case 'roadbuild': return `Place ${G.freeRoads} free road${G.freeRoads > 1 ? 's' : ''}`;
+    case 'special':
+      if (UI.mode) return `Click a glowing spot for your ${UI.mode} (Esc cancels)`;
+      return 'Build phase: build or buy a card, then click Done';
     case 'main':
       if (UI.mode) return `Click a glowing spot for your ${UI.mode} (Esc cancels)`;
       if (G.trade && G.trade.from === G.cur) {
@@ -479,11 +489,12 @@ function renderActions() {
       ${icon(ic)}<span>${label}</span><span class="costs">${costIcons(COST[what])}</span></button>`;
   };
   const mainOk = can && G.stage === 'main';
+  const sbOk = can && G.stage === 'special';
   const box = $('#actions');
   box.style.setProperty('--pc', can ? pc(pid).main : '#f4c04e');
   setHTML(box, `${b('road', 'Road', 'road')}${b('settlement', 'Settlement', 'house')}${b('city', 'City', 'city')}${b('dev', 'Dev card', 'dev')}
-    <button class="btn wide ${UI.tradeOpen && mainOk ? 'active' : ''}" data-act="trade" ${mainOk ? '' : 'disabled'} title="Trade (T)">${icon('trade')}<span>Trade</span>${G.trade && G.trade.from === pid && mainOk ? '<i class="pingdot"></i>' : ''}</button>
-    <button class="btn wide primary" data-act="end" ${mainOk ? '' : 'disabled'} title="End turn (E)">${icon('next')}<span>End turn</span></button>`);
+    <button class="btn wide ${UI.tradeOpen && mainOk ? 'active' : ''}" data-act="trade" ${mainOk ? '' : 'disabled'} title="${sbOk ? 'No trading in the build phase' : 'Trade (T)'}">${icon('trade')}<span>Trade</span>${G.trade && G.trade.from === pid && mainOk ? '<i class="pingdot"></i>' : ''}</button>
+    <button class="btn wide primary ${sbOk ? 'ready' : ''}" data-act="end" ${mainOk || sbOk ? '' : 'disabled'} title="${sbOk ? 'Finish building (E)' : 'End turn (E)'}">${icon(sbOk ? 'check' : 'next')}<span>${sbOk ? 'Done' : 'End turn'}</span></button>`);
 }
 
 /* ---------- trade panel: build offers, answer offers ---------- */
@@ -650,7 +661,8 @@ const MODALS = {
   },
   pass() {
     const a = actor();
-    const why = G.stage === 'discard' ? 'A 7 was rolled and this hand must discard.' : G.offer ? 'A trade offer is waiting for this hand.' : 'Their turn is starting.';
+    const why = G.stage === 'discard' ? 'A 7 was rolled and this hand must discard.' : G.offer ? 'A trade offer is waiting for this hand.'
+      : G.stage === 'special' ? 'They can build before the next turn.' : 'Their turn is starting.';
     return `<h2>Pass to ${pname(a)}</h2><p class="muted">${why} Other hands stay hidden.</p>
       <div class="mfoot"><button class="btn primary" data-act="reveal">Show ${pname(a)}'s hand</button></div>`;
   },
@@ -698,7 +710,7 @@ const MODALS = {
     const canCancel = G && !UI.preview;
     const foot = btn => `<div class="mfoot">${canCancel ? '<button class="btn" data-act="closeModal">Back to game</button>' : ''}${btn}</div>`;
     const common = `<div class="opts">
-        <label>Players ${seg('setN', s.n, [[3, '3'], [4, '4']])}</label>
+        <label>Players ${seg('setN', s.n, PLAYER_OPTS)}</label>
         <label>Points to win <select data-field="vp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === s.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Bot speed <select data-field="speed">${['fast', 'normal', 'slow'].map(v => `<option value="${v}" ${v === s.speed ? 'selected' : ''}>${SPEED_LABEL[v]}</option>`).join('')}</select></label></div>`;
     let body;
@@ -728,10 +740,13 @@ const MODALS = {
     const host = NET.role === 'host';
     const L = host ? publicLobby() : NET.lobby;
     if (!L) {
+      const retry = NET.error && NET.role === 'client' && (UI.setup.name || '').trim() && /^[A-Z0-9]{5}$/.test(UI.setup.code || '');
       return `<h2>Joining room ${esc(NET.code)}</h2><p class="${NET.error ? 'warn' : 'muted'}">${NET.error ? esc(NET.error) : 'Connecting...'}</p>
-        <div class="mfoot"><button class="btn" data-act="leave">Back</button></div>`;
+        <div class="mfoot"><button class="btn" data-act="leave">Back</button>${retry ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
     }
-    const st = host ? (NET.status === 'open' ? '<span class="ok">Room open</span>' : NET.status === 'error' ? `<span class="bad">${esc(NET.error)}</span>` : '<span class="muted">Opening room...</span>') : '<span class="muted">Waiting for the host to start</span><span class="dots"><i></i><i></i><i></i></span>';
+    const lost = !host && NET.status === 'lost';
+    const st = host ? (NET.status === 'open' ? '<span class="ok">Room open</span>' : NET.status === 'error' ? `<span class="bad">${esc(NET.error)}</span>` : '<span class="muted">Opening room...</span>')
+      : lost ? '<span class="bad">Lost the connection to the host.</span>' : '<span class="muted">Waiting for the host to start</span><span class="dots"><i></i><i></i><i></i></span>';
     const rows = L.seats.slice(0, L.n).map((s, i) => {
       let right;
       if (s.kind === 'host') right = '<span class="tag you">HOST</span>';
@@ -746,9 +761,9 @@ const MODALS = {
         ${host ? `<div class="rc-btns">${inviteLink(L.code || NET.code) ? `<button class="btn primary" data-act="copyInvite">${icon('link')}Copy invite link</button>` : ''}<button class="btn" data-act="copyCode">${icon('copy')}Copy code</button></div>` : ''}</div>
       <p class="muted xs">${host ? (inviteLink(L.code || NET.code) ? 'Text the invite link to your friends. It opens the game with this room already filled in.' : 'Share the code. Friends open this file, choose Join online, and type it in. Invite links work once the game is on a website.') : 'You are in. The host picks when to start.'}</p>
       <div class="statusline">${st}</div>
-      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, [[3, '3'], [4, '4']])}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
+      ${host ? `<div class="opts"><label>Players ${seg('lobbyN', L.n, PLAYER_OPTS)}</label><label>Points to win <select data-field="lobbyVp">${[8, 9, 10, 11, 12, 13, 14, 15].map(v => `<option ${v === L.vp ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>` : ''}
       <div class="seats">${rows}</div>
-      <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : ''}</div>`;
+      <div class="mfoot"><button class="btn" data-act="leave">${host ? 'Close room' : 'Leave'}</button>${host ? `<button class="btn primary" data-act="hostStart" ${NET.status === 'open' ? '' : 'disabled'}>Start game</button>` : lost ? '<button class="btn primary" data-act="join">Try again</button>' : ''}</div>`;
   },
   resume() {
     return `<h2>Resume your online game?</h2>
@@ -757,6 +772,7 @@ const MODALS = {
   },
   rules() {
     const cost = (k, label) => `<div class="costrow"><b>${label}</b><span class="grow"></span>${costIcons(COST[k])}</div>`;
+    const D = BOARDS[boardKind(G)].dev;
     return `<h2>How to play</h2><div class="rules">
       <p>Be the first to reach <b>${G ? G.cfg.vpTarget : 10} victory points</b> on your own turn.</p>
       <h3>Setup</h3><ul><li>In turn order, everyone places a settlement and a road. Then in reverse order, a second settlement and road.</li>
@@ -775,9 +791,12 @@ const MODALS = {
       <h3>Trading</h3><ul><li>Bank: 4 of a kind for 1. Generic harbor: 3 for 1. Special harbor: 2 of its resource for 1.</li>
       <li>Players can trade any mix of cards, but only with the player whose turn it is.</li>
       <li>If the bank cannot pay everyone a resource, nobody gets it that roll (unless only one player is owed).</li></ul>
-      <h3>Development cards</h3><ul><li><b>Knight</b> (14): move the robber and steal.</li><li><b>Road Building</b> (2): 2 free roads.</li>
-      <li><b>Year of Plenty</b> (2): take any 2 resources.</li><li><b>Monopoly</b> (2): take all of one resource from everyone.</li>
-      <li><b>Victory Point</b> (5): 1 hidden point each.</li></ul>
+      <h3>Development cards</h3><ul><li><b>Knight</b> (${D.knight}): move the robber and steal.</li><li><b>Road Building</b> (${D.road}): 2 free roads.</li>
+      <li><b>Year of Plenty</b> (${D.plenty}): take any 2 resources.</li><li><b>Monopoly</b> (${D.monopoly}): take all of one resource from everyone.</li>
+      <li><b>Victory Point</b> (${D.vp}): 1 hidden point each.</li></ul>
+      <h3>5 or 6 players</h3><ul><li>A bigger island: 30 hexes, 11 harbors, 24 of each resource and 34 development cards.</li>
+      <li><b>Build phase:</b> after each turn, the other players take turns to build or buy development cards with the cards in their hand. No trading and no playing development cards. Click <b>Done</b> when you are finished.</li>
+      <li>You can only win on your own turn. Points you reach in a build phase count when your turn begins.</li></ul>
       <h3>Keys</h3><ul><li><b>R</b> roll, <b>E</b> end turn, <b>T</b> trade, <b>F</b> full screen, <b>Esc</b> cancel or close.</li></ul></div>
       <div class="mfoot"><button class="btn primary" data-act="closeModal">Got it</button></div>`;
   },
@@ -787,7 +806,7 @@ const MODALS = {
 function render(forceModal) {
   if (!G) { renderModal(forceModal); return; }
   if (UI.boardSig !== boardSig()) renderStatic();
-  if (UI.mode && (!myTurn() || G.stage !== 'main' || !canBuild(G.cur, UI.mode))) UI.mode = null;
+  if (UI.mode && (!myTurn() || !buildStage() || !canBuild(G.cur, UI.mode))) UI.mode = null;
   if (UI.tradeOpen && !(myTurn() && G.stage === 'main')) UI.tradeOpen = false;
   if (G.players[G.cur]) RES.forEach(r => { UI.give[r] = Math.max(0, Math.min(UI.give[r], G.players[G.cur].res[r])); });
   const vw = viewer();
@@ -841,8 +860,14 @@ function clickEdge(e) {
 function defaultSetup() {
   return {
     n: 4, vp: 10, speed: 'normal', name: 'You', code: '',
-    seats: [{ name: 'You', bot: false }, { name: 'Mara', bot: true }, { name: 'Otto', bot: true }, { name: 'Juno', bot: true }],
+    seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
+}
+// Older saved setups had 4 seats: keep their names and fill the rest from the defaults.
+function loadSetup() {
+  const d = defaultSetup(), s = load(SETUP_KEY);
+  if (!s || !Array.isArray(s.seats) || s.seats.length < 4) return d;
+  return { ...d, ...s, n: Math.min(MAX_PLAYERS, Math.max(3, +s.n || 4)), seats: d.seats.map((x, i) => s.seats[i] || x) };
 }
 function cfgFromSetup(s) {
   return {
@@ -861,7 +886,7 @@ function saveSetup() { store(SETUP_KEY, UI.setup); }
 
 const ACTS = {
   roll() { if (myTurn() && G.stage === 'preroll') act('roll'); },
-  end() { if (myTurn() && G.stage === 'main') { UI.mode = null; act('end'); } },
+  end() { if (myTurn() && buildStage()) { UI.mode = null; act('end'); } },
   build(t) {
     if (!myTurn()) return;
     const m = t.dataset.m;
@@ -929,7 +954,11 @@ const ACTS = {
   cover(t) { const p = G.players[+t.dataset.p]; if (p && p.away) { p.bot = true; p.botCover = true; log(`A bot is playing for {p${p.id}} until they return.`); render(true); } },
   // menu
   menuTab(t) { UI.menuTab = t.dataset.t; render(true); },
-  setN(t) { UI.setup.n = +t.dataset.v; render(true); },
+  setN(t) {
+    UI.setup.n = +t.dataset.v;
+    if (UI.preview) newGame(cfgFromSetup(UI.setup)); // show the island size behind the menu
+    render(true);
+  },
   seatType(t) { UI.setup.seats[+t.dataset.i].bot = t.dataset.v === '1'; render(true); },
   start() {
     saveSetup();
@@ -969,10 +998,13 @@ const ACTS = {
   lobbyN(t) {
     const L = NET.lobby;
     L.n = +t.dataset.v;
-    if (L.n === 3 && L.seats[3].kind === 'remote') {
-      const c = NET.conns.find(x => x.seat === 3);
-      if (c) { c.send({ t: 'reject', why: 'The host changed the room to 3 players.' }); setTimeout(() => c.close(), 300); }
-      L.seats[3] = { kind: 'open' };
+    // Anyone sitting in a seat that no longer exists is told why and let go.
+    for (let i = L.n; i < L.seats.length; i++) {
+      if (L.seats[i].kind !== 'remote') continue;
+      const c = NET.conns.find(x => x.seat === i);
+      if (c) { c.send({ t: 'reject', why: `The host changed the room to ${L.n} players.` }); setTimeout(() => c.close(), 300); }
+      NET.conns = NET.conns.filter(x => x !== c);
+      L.seats[i] = { kind: 'open' };
     }
     broadcastLobby(); render(true);
   },
@@ -1055,8 +1087,7 @@ function bindEvents() {
 }
 
 function init() {
-  const s = load(SETUP_KEY);
-  UI.setup = s && s.seats && s.seats.length === 4 ? { ...defaultSetup(), ...s } : defaultSetup();
+  UI.setup = loadSetup();
   bindEvents();
   const inv = /[#&]join=([A-Za-z0-9]{5})/.exec(location.hash);
   if (inv) {
@@ -1073,8 +1104,9 @@ function init() {
     return;
   }
   const saved = load(SAVE_KEY);
-  if (saved && saved.version === 1 && Array.isArray(saved.players) && saved.hexes && saved.hexes.length === 19) {
+  if (saved && saved.version === 1 && Array.isArray(saved.players) && saved.hexes && saved.hexes.length === TOPOS[boardKind(saved)].hexes.length) {
     G = saved;
+    syncBoard();
     if (G.net && G.phase !== 'over') UI.modal = 'resume';
     else delete G.net;
   } else {

@@ -34,6 +34,7 @@ button { font: inherit; color: inherit; }
 .side.left { grid-column: 1; }
 .side.right { grid-column: 3; justify-content: space-between; }
 .slot { flex: none; min-height: 0; }
+#slot-ml:empty, #slot-mr:empty { display: none; }
 #feedBox { flex: 1; min-height: 90px; display: flex; flex-direction: column; overflow: hidden; }
 #bankBox { flex: none; padding-bottom: 10px; }
 .ptitle { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 6px; display: flex; align-items: center; gap: 8px; }
@@ -54,7 +55,7 @@ button { font: inherit; color: inherit; }
 .side.right .pcard.cur { box-shadow: inset -4px 0 0 var(--pc), 0 0 0 2px var(--pc), 0 0 34px color-mix(in srgb, var(--pc) 50%, transparent); }
 .pcard.away { filter: saturate(.4); opacity: .75; }
 .pc-head { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
-.av { width: 42px; height: 42px; border-radius: 12px; background: var(--pc); color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 19px;
+.av { width: 42px; height: 42px; border-radius: 12px; background: var(--pc); color: var(--pci, #fff); display: grid; place-items: center; font-weight: 900; font-size: 19px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .45); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 0 0 2px rgba(255, 255, 255, .12); }
 .pc-name .nm { font-weight: 800; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tags { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; min-height: 15px; }
@@ -75,7 +76,7 @@ button { font: inherit; color: inherit; }
 .pc-badges { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 800; padding: 2px 7px 2px 5px; border-radius: 7px; background: var(--gold); color: #251b03; }
 .badge .ic { width: 13px; height: 13px; }
-.turnflag { position: absolute; top: -10px; right: 12px; display: flex; align-items: center; gap: 4px; background: var(--pc); color: #fff; font-size: 10px; font-weight: 850;
+.turnflag { position: absolute; top: -10px; right: 12px; display: flex; align-items: center; gap: 4px; background: var(--pc); color: var(--pci, #fff); font-size: 10px; font-weight: 850;
   letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); text-shadow: 0 1px 1px rgba(0, 0, 0, .35); }
 .side.right .turnflag { right: auto; left: 12px; }
 .pcard .btn.sm { margin-top: 8px; width: 100%; }
@@ -109,7 +110,7 @@ body.my-turn #dock { box-shadow: 0 -1px 0 var(--gold), 0 -14px 30px rgba(244, 19
 .dsum { font-size: 24px; font-weight: 900; min-width: 28px; text-align: center; }
 .dsum.stale { opacity: .4; }
 .roll { padding: 9px 14px; font-size: 15px; }
-.roll.ready { animation: ready 1.6s ease-in-out infinite; }
+.roll.ready, #actions .btn.ready { animation: ready 1.6s ease-in-out infinite; }
 @keyframes ready { 50% { box-shadow: 0 0 0 5px rgba(244, 192, 78, .22), 0 0 22px rgba(244, 192, 78, .35); } }
 #handArea { min-width: 0; }
 .spect { padding: 20px 0; }
@@ -370,6 +371,28 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
 .rules li { margin: 3px 0; }
 .costrow { display: flex; align-items: center; gap: 4px; margin: 5px 0; padding: 4px 8px; background: #101a23; border-radius: 8px; }
 
+/* 5 and 6 players: three cards per side, so make each one a little shorter. The build buttons
+   in the dock already show what things cost, so the bank drops its cost list to make room. */
+body.crowd .side { gap: 10px; }
+body.crowd .pcard { padding-top: 8px; padding-bottom: 8px; }
+body.crowd .pc-head { grid-template-columns: 36px minmax(0, 1fr) auto; }
+body.crowd .av { width: 36px; height: 36px; font-size: 17px; border-radius: 10px; }
+body.crowd .pc-vp b { font-size: 27px; }
+body.crowd .pc-stats { margin-top: 6px; }
+body.crowd .pc-stats span { padding: 3px 0; }
+body.crowd .pc-badges { margin-top: 5px; }
+body.crowd #bankBox .costs, body.crowd #bankBox .costs-t { display: none; }
+@media (max-height: 820px) {
+  body.crowd .side { gap: 8px; padding-top: 12px; padding-bottom: 10px; }
+  body.crowd .pcard { padding-top: 6px; padding-bottom: 6px; }
+  body.crowd .pc-head { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; }
+  body.crowd .av { width: 30px; height: 30px; font-size: 15px; border-radius: 9px; }
+  body.crowd .pc-name .nm { font-size: 14px; }
+  body.crowd .pc-vp b { font-size: 23px; }
+  body.crowd .pc-stats { margin-top: 5px; }
+  body.crowd .pc-stats span { padding: 2px 0; font-size: 12px; }
+}
+
 /* Smaller laptops: tighten the side columns and dock. */
 @media (max-height: 760px) {
   .pc-stats { margin-top: 6px; }
@@ -388,7 +411,7 @@ select { background: #0f1922; color: var(--text); border: 1px solid var(--line);
   #top { flex-wrap: wrap; padding: 8px 10px; }
   #status { order: 3; flex-basis: 100%; }
   #arena { display: flex; flex-direction: column; }
-  #board { order: 0; height: auto; aspect-ratio: 664 / 604; }
+  #board { order: 0; height: auto; aspect-ratio: var(--board-ratio, 664 / 604); }
   .side { order: 1; padding: 10px; }
   #dock { grid-template-columns: 1fr; position: sticky; bottom: 0; }
   #actions { grid-template-columns: repeat(4, 1fr); }

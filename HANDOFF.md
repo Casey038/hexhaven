@@ -7,21 +7,30 @@ Last updated December 16, 2026. Built with Claude in chat; continuing in VS Code
 Hexhaven is a finished, playable game in one file. What it does today:
 
 - **Full base rules for 3 or 4 players.** Random board each game (6 and 8 never touch), 9 harbors, setup in snake order, dice and production, the robber and discards on a 7, roads, settlements and cities with piece limits, all 25 development cards with the real timing rules, Longest Road, Largest Army, the bank shortage rule, and a win check at any point in your own turn.
+- **5 or 6 players** (added December 16, 2026, after the first real try with more than 4 people). A bigger island of 30 hexes (6 forest, 6 pasture, 6 fields, 5 hills, 5 mountains, 2 deserts) with 28 number tokens and 11 harbors, 24 of each resource, 34 development cards (20 knights, 3 each of Road Building, Year of Plenty and Monopoly, 5 Victory Points), and two more colors, purple and pearl. After each turn comes a **build phase**: every other player, in turn order, may build or buy development cards with the cards in hand, then clicks Done. No trading and no playing development cards in it, and you can only win on your own turn. Players who cannot afford anything are skipped automatically.
 - **Three ways to play.** Against bots on one laptop; pass-and-play with several people on one screen (hands stay hidden between turns); online, with each player on their own laptop.
-- **Online rooms.** The host gets a 5-letter room code and an invite link. Friends tap the link, type a name and join. Empty seats become bots. If someone drops out, their card shows OFFLINE; the host can let a bot play for them, and they can rejoin into the same seat.
-- **Full-screen laptop layout.** The board fills the center, and each player has a corner card in their color like split-screen. Your card always sits bottom left. The log is on the left, the bank and costs on the right, and the dock along the bottom holds the dice, your hand and the build buttons. Press F for true full screen.
+- **Online rooms.** The host gets a 5-letter room code and an invite link. Friends tap the link, type a name and join. Empty seats become bots. If someone drops out, their card shows OFFLINE; the host can let a bot play for them, and they can rejoin into the same seat. Anyone who cannot get in is told why: the room is full, the game has started, the host changed the room size, or (after 20 seconds) the connection could not be made, with a Try again button.
+- **Full-screen laptop layout.** The board fills the center, and each player has a corner card in their color like split-screen; with 5 or 6 players the extra cards sit in the middle of each side and the bank drops its cost list (the build buttons show costs). Your card always sits bottom left. Checked down to a 1280 by 620 browser window. The log is on the left, the bank and costs on the right, and the dock along the bottom holds the dice, your hand and the build buttons. Press F for true full screen.
 - **Colonist-style trading.** Click Trade (or press T). Pick what you want in the top row, then click cards in your hand to fill "You give" just above it. Then choose **Offer to players** or **Trade with bank** (mixed and harbor rates supported). Answers show on each player's corner card. Offers are declined automatically, with the reason, for anyone missing the cards, and the whole offer is declined if nobody has them.
 - **Bots** that place well, trade with the bank and with players, move the robber toward the leader, and play development cards.
 - **Autosave.** Refreshing the page resumes the game. A host who refreshes can reopen the same room.
-- **Keys:** R roll, E end turn, T trade, F full screen, Esc cancel.
+- **Keys:** R roll, E end turn (or Done in the build phase), T trade, F full screen, Esc cancel.
 
 ### What has been tested
 
-- 500+ bot-only games with rule checks after every action: no stuck games, no resource leaks.
-- Full games played through the real UI by a scripted player, including bank trades, player offers, development cards, discards and the robber.
+- 500+ bot-only games with rule checks after every action: no stuck games, no resource leaks. The simulator now cycles through 3, 4, 5 and 6 players and also checks that nobody gains cards, plays a development card, or wins during a build phase.
+- Full games played through the real UI by a scripted player, including bank trades, player offers, development cards, discards and the robber; for 6 players, the build phase too.
 - Full online games with three browsers plus a bot, including a player closing their tab mid-game and rejoining.
+- A full online game with six people in six browsers on the big board, with the build phase; a 7th person seeing "The room is full."; a friend on a blocked network seeing the can't-connect message and Try again; a friend let go when the host shrank the room, then rejoining.
 - Invite links from a real web address: host plus three friends joining by link.
-- All online testing used a matchmaking server running locally. **A real game night with friends on different networks has not happened yet.** That is the first next step.
+- All online testing used a matchmaking server running locally, apart from the first real try (see below).
+
+### What happened on the first real try
+
+More than 4 people tried to play. Two separate problems:
+
+1. **The game only allowed 4 players.** Fixed: 5 and 6 player games now exist.
+2. **One friend sat on "Connecting..." forever.** Their computer never reached the host's. Direct browser-to-browser connections fail on some networks (certain ISPs, phone hotspots, VPNs, work or school wifi), and then the game needs a **relay (TURN) server**. PeerJS used to include free relays at `us-0.turn.peerjs.com` and `eu-0.turn.peerjs.com`, but those names no longer exist (checked December 16, 2026: they do not resolve), so Hexhaven had no relay at all, and the game never told the friend anything. Fixed so far: the dead relays are removed, friends now get a clear message and Try again after 20 seconds, and there is one place to add a relay (`TURN_SERVERS` in `src/net.js`). **Still to do: add a relay.** See next steps.
 
 ## Put it online with GitHub Pages (one time)
 
@@ -53,12 +62,13 @@ GitHub Pages is free for public repositories on a free GitHub account. The repo 
 - Nobody signs up, gives an email, or sees ads. The game has no trackers.
 - Players' IP addresses are visible to each other and to the PeerJS server, like a video call. GitHub also logs the IP address of anyone who opens the page.
 - Other players' cards are never sent to your computer, so nobody can peek with browser tools. The host's computer does hold the full game.
+- Once a relay (TURN) server is added, players whose network needs it send their game traffic through the relay. It stays encrypted, so the relay sees IP addresses but not the game.
 
 ### Weak spots
 
+- **No relay yet.** Until one is added to `TURN_SERVERS` in `src/net.js`, a friend on a network that blocks direct connections cannot join at all. They now see a clear message instead of "Connecting...". Trying a phone hotspot or another wifi, or turning off a VPN, often works in the meantime.
 - The free PeerJS server comes with no uptime promise. If it ever fails on game night, the fix is to run your own matchmaking server. `tests/peersrv.js` already is one. Host it on a free service, then open the game with `?peerhost=YOUR_HOST&peerport=443&peersecure=1`, or change the default in `peerOptions()` in `src/net.js`.
 - There is no host migration. If the host closes their tab, the game pauses until they reopen it and choose Reopen room.
-- Very locked-down networks, like some office or school wifi, can block the peer-to-peer connection.
 
 ## Decisions so far
 
@@ -68,11 +78,14 @@ GitHub Pages is free for public repositories on a free GitHub account. The repo 
 - **Hosting:** GitHub Pages, so updates go live with a push. Cloudflare was the runner-up. Netlify was ruled out because its free plan can pause sites when monthly credits run out, and a bug in 2026 left some free sites stuck paused.
 - **Trading:** modeled on colonist.io. Get on top, give at the bottom next to your hand, and two exits: offer to players or trade with the bank.
 - **Laptop first.** The phone layout comes later.
+- **5 and 6 players use the classic build phase between turns.** In 2021 the official rules replaced it with a "paired players" rule. The build phase was kept because it is the version most people know and the one colonist.io uses. Everyone who can afford something gets a turn to build, in order; anyone who cannot is skipped so the game does not stall. Paired players could be added later as an option.
+- **Extra colors are purple and pearl,** chosen to stand apart from red, blue, orange and green and from the tile colors. Pearl uses dark text on its badges.
+- **Board counts for 5 or 6 players** come from the extension's piece list added to the base set (11 more hexes, 28 number tokens, 2 more harbors, 5 more of each resource, 9 more development cards), checked against colonist.io's published totals for cards.
 
 ## Next steps, in order
 
-1. **Play one real game** with friends on different networks. Confirm the public matchmaking server connects everyone.
-2. **Confirm the player count.** Casey mentioned playing with 4 friends. If that is 5 people total, add the 5 to 6 player rules: the larger board, extra pieces and number tokens, and the special build phase between turns.
+1. **Add a relay (TURN) server** so every friend can connect, whatever their network. This needs a free account with a relay provider, which only Casey can sign up for (two that publish PeerJS guides: ExpressTURN and Metered; check their current free limits). Then put the server address, username and password into `TURN_SERVERS` in `src/net.js`, rebuild, test and push. To test without rebuilding, open the game with `?turn=turn:HOST:PORT&turnuser=NAME&turnpass=SECRET&relay=1` on two computers: if they connect, the relay works. The relay password ends up in the public page, so anyone could spend the free allowance; for a small friends' game that risk is low.
+2. **Play one real game** with 5 or 6 friends on different networks. Confirm everyone connects and the build phase feels quick enough.
 3. **Beginner boards and a pre-start shuffle routine** (planned as the next session):
    - the official beginner layout as a preset
    - the 10 most balanced boards as presets
@@ -82,7 +95,7 @@ GitHub Pages is free for public repositories on a free GitHub account. The repo 
 5. **Game feel:** cards that fly from a hex to the player who got them, sounds for dice and building, and an optional turn timer for online games.
 6. **Online extras:** quick chat or emotes, stats for each player at the end, and a backup matchmaking server.
 7. **Phone layout.**
-8. **Bigger additions:** new maps, more player counts.
+8. **Bigger additions:** new maps, the paired-players option for 5 or 6, more player counts.
 
 To watch bot-only games, open Menu, then This computer, and set every seat to Bot.
 
@@ -90,4 +103,4 @@ To watch bot-only games, open Menu, then This computer, and set every seat to Bo
 
 Paste this into Claude Code in VS Code with this folder open:
 
-> Read CLAUDE.md and HANDOFF.md. Then help me publish this repo to GitHub as a public repository named hexhaven and turn on GitHub Pages from the /docs folder on main. When it is live, give me the link. After that we will start on the next steps in HANDOFF.md.
+> Read CLAUDE.md and HANDOFF.md. I signed up for a relay (TURN) service; help me add it to the game, test it, and push it live. After that we will continue with the next steps in HANDOFF.md.

@@ -1,12 +1,15 @@
-"""Plays one full game against 3 bots through the real UI, clicking like a person would.
-Usage: python3 build.py && python3 tests/ui_local.py
+"""Plays one full game against bots through the real UI, clicking like a person would.
+Usage: python3 build.py && python3 tests/ui_local.py [players]   (3 to 6, default 4)
+With 5 or 6 players it also plays the build phase between turns.
 """
 import random, sys, time
 from playwright.sync_api import sync_playwright
 from common import GAME, SHOTS, launch
 url = GAME
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 4
 TAKEN = {}
 def snap(pg, name):
+    name = f'p{N}_{name}'
     if name not in TAKEN:
         TAKEN[name] = 1
         pg.wait_for_timeout(250)
@@ -22,9 +25,13 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.clear()")
     pg.reload()
     pg.select_option('[data-field=speed]', 'fast')
+    pg.click(f'[data-act=setN][data-v="{N}"]')
+    snap(pg, '00_menu')
     pg.click('[data-act=start]')
     pg.evaluate("SPEED_MS.fast = 15")
-    t0 = time.time(); acts = 0; humanTurns = 0
+    board = pg.evaluate("({kind: G.board, hexes: G.hexes.length, cards: G.bank.wood, dev: G.devDeck.length, slots: [...document.querySelectorAll('.slot')].filter(s => s.innerHTML).map(s => s.id)})")
+    print('board', board)
+    t0 = time.time(); acts = 0; humanTurns = 0; buildSteps = 0; buildsBetweenTurns = 0
     while time.time() - t0 < 240:
         st = pg.evaluate("({phase:G.phase, stage:G.stage, my:myTurn(), modal:currentModal(), step:G.setupStep, turn:G.turn})")
         m = st['modal']
@@ -69,6 +76,22 @@ with sync_playwright() as p:
         if stage == 'roadbuild':
             snap(pg, '31_roadbuild')
             pg.query_selector_all('#lyHot .hit-e')[0].click(force=True); continue
+        if stage == 'special':
+            buildSteps += 1
+            snap(pg, '25_build_phase')
+            assert pg.evaluate("document.querySelector('[data-act=trade]').disabled"), 'trade must be off in the build phase'
+            assert 'Done' in pg.inner_text('[data-act=end]'), 'the end button should say Done'
+            done = False
+            for what, sel in (('city', '#lyHot .spot.ring'), ('settlement', '#lyHot .spot'), ('road', '#lyHot .hit-e'), ('dev', None)):
+                btn = pg.query_selector(f'[data-act=build][data-m={what}]:not([disabled])')
+                if btn and random.random() < 0.6:
+                    btn.click()
+                    if sel:
+                        spots = pg.query_selector_all(sel)
+                        if spots: random.choice(spots).click(force=True)
+                    buildsBetweenTurns += 1; done = True; break
+            if not done: pg.keyboard.press('e')
+            continue
         if stage == 'main':
             if humanTurns == 3: snap(pg, '11_main')
             # play ready dev cards
@@ -123,7 +146,7 @@ with sync_playwright() as p:
             pg.click('[data-act=end]')
             continue
     st = pg.evaluate("({phase:G.phase, turn:G.turn, winner:G.winner, vp:G.players.map(p=>totalVP(p.id)), log:G.log.length})")
-    print(st, 'acts', acts, 'humanTurns', humanTurns, 'secs', round(time.time()-t0))
+    print(st, 'acts', acts, 'humanTurns', humanTurns, 'buildPhaseSteps', buildSteps, 'buildsBetweenTurns', buildsBetweenTurns, 'secs', round(time.time()-t0))
     print('\n'.join(errs[:20]) or 'no errors')
     print(sorted(TAKEN))
     b.close()

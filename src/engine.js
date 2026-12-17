@@ -1,4 +1,5 @@
-/* Hexhaven rules engine: base game for 3 or 4 players.
+/* Hexhaven rules engine: base game for 3 or 4 players, and the larger game for 5 or 6
+   (bigger island, more cards, and a build phase between turns).
    No DOM access here, so the same code runs in Node for automated tests. */
 'use strict';
 
@@ -11,7 +12,26 @@ const COST = {
   city: { wheat: 2, ore: 3 },
   dev: { sheep: 1, wheat: 1, ore: 1 },
 };
-const DEV_COUNTS = { knight: 14, vp: 5, road: 2, plenty: 2, monopoly: 2 };
+// The standard island for 3 or 4 players, and the larger one for 5 or 6.
+const BOARDS = {
+  std: {
+    tiles: { wood: 4, brick: 3, sheep: 4, wheat: 4, ore: 3, desert: 1 },
+    nums: [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12],
+    harbors: ['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore'],
+    harborGaps: [3, 3, 4, 3, 3, 4, 3, 3, 4],
+    cards: 19,
+    dev: { knight: 14, vp: 5, road: 2, plenty: 2, monopoly: 2 },
+  },
+  big: {
+    tiles: { wood: 6, brick: 5, sheep: 6, wheat: 6, ore: 5, desert: 2 },
+    nums: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12],
+    harbors: ['any', 'any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'sheep', 'wheat', 'ore'],
+    harborGaps: [3, 4, 3, 4, 3, 4, 3, 4, 3, 4, 3],
+    cards: 24,
+    dev: { knight: 20, vp: 5, road: 3, plenty: 3, monopoly: 3 },
+  },
+};
+const MAX_PLAYERS = 6;
 const DEV_NAME = { knight: 'Knight', vp: 'Victory Point', road: 'Road Building', plenty: 'Year of Plenty', monopoly: 'Monopoly' };
 const DEV_DESC = {
   knight: 'Move the robber, then steal 1 random resource from a player with a building on its new hex. Three or more knights can earn Largest Army.',
@@ -25,6 +45,8 @@ const SEAT_COLORS = [
   { name: 'Blue', main: '#3b7be0', dark: '#14366e', text: '#7fb0ff' },
   { name: 'Orange', main: '#f2911f', dark: '#7d4505', text: '#ffb65e' },
   { name: 'Green', main: '#33a65a', dark: '#124a25', text: '#66d68d' },
+  { name: 'Purple', main: '#9a5ce6', dark: '#3d1d6b', text: '#c7a3ff' },
+  { name: 'Pearl', main: '#e9edf2', dark: '#56606c', text: '#f4f6f9', ink: '#1c2631', hot: '#7c8794' },
 ];
 const HEX_SIZE = 60;
 const SQ3 = Math.sqrt(3);
@@ -44,13 +66,15 @@ function subRes(a, b) { const o = emptyRes(); RES.forEach(k => (o[k] = (a[k] || 
 function hasRes(have, need) { return RES.every(k => (have[k] || 0) >= (need[k] || 0)); }
 function cleanRes(r) {
   const o = emptyRes();
-  if (r && typeof r === 'object') RES.forEach(k => { const n = Math.floor(+r[k] || 0); o[k] = Math.max(0, Math.min(19, n)); });
+  if (r && typeof r === 'object') RES.forEach(k => { const n = Math.floor(+r[k] || 0); o[k] = Math.max(0, Math.min(BOARDS.big.cards, n)); });
   return o;
 }
 function resText(r) { return RES.filter(k => r[k] > 0).map(k => `${r[k]} {r:${k}}`).join(' '); }
 
-/* ---------- Board topology (fixed for every game) ---------- */
-const TOPO = (() => {
+/* ---------- Board topology (one fixed layout per board size) ---------- */
+// cells: [q, r] axial coordinates in build order. shift moves every hex sideways by that many
+// hex widths so the island is centered (the big board's widest row has an even number of hexes).
+function buildTopo(cells, shift) {
   const hexes = [], vertices = [], edges = [];
   const vMap = new Map(), eMap = new Map();
   const vid = (x, y) => {
@@ -69,18 +93,15 @@ const TOPO = (() => {
     }
     return eMap.get(k);
   };
-  for (let r = -2; r <= 2; r++) {
-    for (let q = -2; q <= 2; q++) {
-      if (Math.abs(q + r) > 2) continue;
-      const x = HEX_SIZE * SQ3 * (q + r / 2), y = HEX_SIZE * 1.5 * r;
-      const h = { id: hexes.length, q, r, x, y, v: [], e: [], nb: [] };
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI / 180) * (60 * k - 90);
-        h.v.push(vid(x + HEX_SIZE * Math.cos(a), y + HEX_SIZE * Math.sin(a)));
-      }
-      for (let k = 0; k < 6; k++) h.e.push(eid(h.v[k], h.v[(k + 1) % 6]));
-      hexes.push(h);
+  for (const [q, r] of cells) {
+    const x = HEX_SIZE * SQ3 * (q + r / 2 + shift), y = HEX_SIZE * 1.5 * r;
+    const h = { id: hexes.length, q, r, x, y, v: [], e: [], nb: [] };
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI / 180) * (60 * k - 90);
+      h.v.push(vid(x + HEX_SIZE * Math.cos(a), y + HEX_SIZE * Math.sin(a)));
     }
+    for (let k = 0; k < 6; k++) h.e.push(eid(h.v[k], h.v[(k + 1) % 6]));
+    hexes.push(h);
   }
   hexes.forEach(h => {
     h.v.forEach(v => vertices[v].hexes.push(h.id));
@@ -97,17 +118,35 @@ const TOPO = (() => {
   const coast = edges.filter(e => e.hexes.length === 1)
     .sort((a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x))
     .map(e => e.id);
-  return { hexes, vertices, edges, coast };
-})();
+  // SVG viewBox with room for the harbors around the coast.
+  const xs = vertices.map(v => v.x), ys = vertices.map(v => v.y);
+  const minX = Math.min(...xs) - 72, minY = Math.min(...ys) - 62;
+  const view = [minX, minY, Math.max(...xs) + 72 - minX, Math.max(...ys) + 62 - minY].map(n => Math.round(n));
+  return { hexes, vertices, edges, coast, view };
+}
 
-// Nine harbors spaced around the 30 coastal edges.
-const HARBOR_SLOTS = (() => {
-  const gaps = [3, 3, 4, 3, 3, 4, 3, 3, 4];
+// Harbors spaced around the coast. The gaps add up to the number of coastal edges.
+function harborSlots(topo, gaps) {
   const out = [];
   let i = 1;
-  for (const g of gaps) { out.push(TOPO.coast[i % TOPO.coast.length]); i += g; }
+  for (const g of gaps) { out.push(topo.coast[i % topo.coast.length]); i += g; }
   return out;
+}
+
+const TOPOS = (() => {
+  const std = [], big = [];
+  // 19 hexes in rows of 3, 4, 5, 4, 3.
+  for (let r = -2; r <= 2; r++) for (let q = -2; q <= 2; q++) if (Math.abs(q + r) <= 2) std.push([q, r]);
+  // 30 hexes in rows of 3, 4, 5, 6, 5, 4, 3.
+  for (let r = -3; r <= 3; r++) for (let q = -2; q <= 3; q++) if (q + r >= -2 && q + r <= 3) big.push([q, r]);
+  return { std: buildTopo(std, 0), big: buildTopo(big, -0.5) };
 })();
+const HARBORS = { std: harborSlots(TOPOS.std, BOARDS.std.harborGaps), big: harborSlots(TOPOS.big, BOARDS.big.harborGaps) };
+
+// The current board. Every rule and drawing function reads TOPO, so switch it with the game.
+let TOPO = TOPOS.std;
+function boardKind(g) { return g && g.board === 'big' ? 'big' : 'std'; }
+function syncBoard() { TOPO = TOPOS[boardKind(G)]; }
 
 let G = null;
 
@@ -135,36 +174,39 @@ function numbersOk(nums, strict) {
   return true;
 }
 
-function generateBoard() {
-  const base = ['wood', 'wood', 'wood', 'wood', 'brick', 'brick', 'brick', 'sheep', 'sheep', 'sheep', 'sheep',
-    'wheat', 'wheat', 'wheat', 'wheat', 'ore', 'ore', 'ore', 'desert'];
-  const numBase = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+function generateBoard(B) {
+  const base = [];
+  for (const t in B.tiles) for (let i = 0; i < B.tiles[t]; i++) base.push(t);
   let tiles, nums;
   for (let attempt = 0; attempt < 20000; attempt++) {
     tiles = shuffle(base.slice());
-    const ns = shuffle(numBase.slice());
+    const ns = shuffle(B.nums.slice());
     nums = [];
     let j = 0;
-    for (let i = 0; i < 19; i++) nums.push(tiles[i] === 'desert' ? 0 : ns[j++]);
+    for (let i = 0; i < tiles.length; i++) nums.push(tiles[i] === 'desert' ? 0 : ns[j++]);
     if (numbersOk(nums, attempt < 10000)) break;
   }
   return { tiles, nums };
 }
 
 function newGame(cfg) {
-  const board = generateBoard();
-  const types = shuffle(['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore']);
   const n = cfg.players.length;
+  const kind = n >= 5 ? 'big' : 'std';
+  const B = BOARDS[kind];
+  TOPO = TOPOS[kind];
+  const board = generateBoard(B);
+  const types = shuffle(B.harbors.slice());
   const first = Math.floor(Math.random() * n);
   const order = [];
   for (let i = 0; i < n; i++) order.push((first + i) % n);
   const deck = [];
-  for (const t in DEV_COUNTS) for (let i = 0; i < DEV_COUNTS[t]; i++) deck.push(t);
+  for (const t in B.dev) for (let i = 0; i < B.dev[t]; i++) deck.push(t);
   G = {
     version: 1,
+    board: kind,
     cfg: { vpTarget: cfg.vpTarget || 10, speed: cfg.speed || 'normal' },
     hexes: board.tiles.map((res, i) => ({ res, num: board.nums[i] })),
-    harbors: HARBOR_SLOTS.map((e, i) => ({ e, type: types[i] })),
+    harbors: HARBORS[kind].map((e, i) => ({ e, type: types[i] })),
     robber: board.tiles.indexOf('desert'),
     buildings: {},
     roads: {},
@@ -173,14 +215,14 @@ function newGame(cfg) {
       res: emptyRes(), dev: [], knights: 0,
       roadsLeft: 15, settlementsLeft: 5, citiesLeft: 4, lrLen: 0,
     })),
-    bank: { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 },
+    bank: { wood: B.cards, brick: B.cards, sheep: B.cards, wheat: B.cards, ore: B.cards },
     devDeck: shuffle(deck),
     phase: 'setup',
     setupOrder: order.concat(order.slice().reverse()),
     setupIdx: 0,
     setupStep: 'settlement',
     lastSetupV: -1,
-    first, cur: first, turn: 0, stage: 'setup',
+    first, cur: first, turn: 0, stage: 'setup', sbFrom: -1,
     dice: null, rolled: false, devPlayed: false,
     pendingDiscards: {}, stealFrom: [], robberReturn: 'main', freeRoads: 0, rbReturn: 'main',
     longestRoad: -1, largestArmy: -1, winner: -1, offer: null,
@@ -256,8 +298,14 @@ function pay(pid, cost) {
   RES.forEach(k => { const n = cost[k] || 0; G.players[pid].res[k] -= n; G.bank[k] += n; });
 }
 
+// 'special' is the build phase between turns in 5 and 6 player games.
+function buildStage() { return G.stage === 'main' || G.stage === 'special'; }
 function canBuild(pid, what) {
-  if (G.phase !== 'main' || G.stage !== 'main' || pid !== G.cur) return false;
+  if (G.phase !== 'main' || !buildStage() || pid !== G.cur) return false;
+  return buildable(pid, what);
+}
+// Could this player afford and place it right now, ignoring whose turn it is?
+function buildable(pid, what) {
   const p = G.players[pid];
   if (!canAfford(pid, COST[what])) return false;
   if (what === 'road') return p.roadsLeft > 0 && legalRoadSpots(pid).length > 0;
@@ -318,7 +366,8 @@ function updateLargestArmy(pid) {
 }
 
 function checkWin() {
-  if (G.phase !== 'main') return false;
+  // You can only win on your own turn, never in the build phase between turns.
+  if (G.phase !== 'main' || G.stage === 'special') return false;
   const pid = G.cur;
   if (totalVP(pid) >= G.cfg.vpTarget) {
     G.phase = 'over';
@@ -450,7 +499,7 @@ function victimsAt(h, pid) {
 }
 
 function moveRobber(h) {
-  if (G.phase !== 'main' || G.stage !== 'robber' || h === G.robber || h < 0 || h >= 19) return false;
+  if (G.phase !== 'main' || G.stage !== 'robber' || h === G.robber || !(h >= 0 && h < G.hexes.length)) return false;
   G.robber = h;
   const hx = G.hexes[h];
   log(`{p${G.cur}} moved the robber to ${TERRAIN_NAME[hx.res]}${hx.num ? ' ' + hx.num : ''}.`);
@@ -481,7 +530,7 @@ function steal(victim) {
 function buildRoad(e) {
   const pid = G.cur, p = G.players[pid];
   const free = G.stage === 'roadbuild';
-  if (G.phase !== 'main' || (!free && G.stage !== 'main')) return false;
+  if (G.phase !== 'main' || (!free && !buildStage())) return false;
   if (p.roadsLeft <= 0 || !canPlaceRoadAt(pid, e)) return false;
   if (!free) { if (!canAfford(pid, COST.road)) return false; pay(pid, COST.road); }
   G.roads[e] = pid;
@@ -498,7 +547,7 @@ function buildRoad(e) {
 
 function buildSettlement(v) {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || p.settlementsLeft <= 0) return false;
+  if (G.phase !== 'main' || !buildStage() || p.settlementsLeft <= 0) return false;
   if (!canAfford(pid, COST.settlement) || !canPlaceSettlementAt(pid, v, false)) return false;
   pay(pid, COST.settlement);
   G.buildings[v] = { p: pid, t: 's' };
@@ -511,7 +560,7 @@ function buildSettlement(v) {
 
 function buildCity(v) {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || p.citiesLeft <= 0) return false;
+  if (G.phase !== 'main' || !buildStage() || p.citiesLeft <= 0) return false;
   const b = G.buildings[v];
   if (!b || b.p !== pid || b.t !== 's' || !canAfford(pid, COST.city)) return false;
   pay(pid, COST.city);
@@ -525,7 +574,7 @@ function buildCity(v) {
 
 function buyDev() {
   const pid = G.cur, p = G.players[pid];
-  if (G.phase !== 'main' || G.stage !== 'main' || !G.devDeck.length || !canAfford(pid, COST.dev)) return false;
+  if (G.phase !== 'main' || !buildStage() || !G.devDeck.length || !canAfford(pid, COST.dev)) return false;
   pay(pid, COST.dev);
   const t = G.devDeck.pop();
   p.dev.push({ t, turn: G.turn });
@@ -537,7 +586,7 @@ function buyDev() {
 /* ---------- Development cards ---------- */
 function devBlockReason(pid, t) {
   if (t === 'vp') return 'Victory Point cards count automatically and are revealed when someone wins.';
-  if (G.phase !== 'main' || pid !== G.cur) return 'You can only play cards on your own turn.';
+  if (G.phase !== 'main' || pid !== G.cur || G.stage === 'special') return 'You can only play cards on your own turn.';
   if (G.devPlayed) return 'You already played a development card this turn.';
   if (!['preroll', 'main'].includes(G.stage)) return 'Finish the current step first.';
   const p = G.players[pid];
@@ -672,11 +721,41 @@ function domesticTrade(from, to, give, get) {
 }
 
 /* ---------- Turn flow ---------- */
+// With 5 or 6 players a build phase follows every turn: each other player, in turn order, may
+// build or buy development cards (no trading, no playing development cards), then the next turn
+// starts. G.cur is the builder during it and G.sbFrom is the player whose turn just ended.
+// Ending your build phase also goes through endTurn, so the End turn button and bots need nothing new.
 function endTurn() {
-  if (G.phase !== 'main' || G.stage !== 'main') return false;
+  if (G.phase !== 'main') return false;
+  if (G.stage === 'special') return nextBuilder();
+  if (G.stage !== 'main') return false;
   G.offer = null;
   G.trade = null;
-  G.cur = (G.cur + 1) % G.players.length;
+  if (G.players.length >= 5) { G.sbFrom = G.cur; return nextBuilder(); }
+  return startTurn((G.cur + 1) % G.players.length);
+}
+
+// Players who cannot build anything, or who are disconnected, are skipped.
+function canSpecialBuild(pid) {
+  return !G.players[pid].away && ['city', 'settlement', 'road', 'dev'].some(w => buildable(pid, w));
+}
+
+function nextBuilder() {
+  const n = G.players.length;
+  for (let p = (G.cur + 1) % n; p !== G.sbFrom; p = (p + 1) % n) {
+    if (canSpecialBuild(p)) {
+      G.cur = p;
+      G.stage = 'special';
+      G.botActs = 0;
+      return true;
+    }
+  }
+  return startTurn((G.sbFrom + 1) % n);
+}
+
+function startTurn(pid) {
+  G.cur = pid;
+  G.sbFrom = -1;
   G.turn++;
   G.stage = 'preroll';
   G.rolled = false;
