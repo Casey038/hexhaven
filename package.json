@@ -1,0 +1,15 @@
+{
+  "name": "hexhaven",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A browser island-trading board game: bots, pass-and-play, and online rooms. One HTML file.",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node tests/sim.js 200",
+    "peer": "node tests/peersrv.js"
+  },
+  "devDependencies": {
+    "express": "^4.22.3",
+    "peer": "^1.0.2"
+  }
+}
