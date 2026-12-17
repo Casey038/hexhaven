@@ -184,9 +184,11 @@ function timeUp() {
 }
 function renderTimer() {
   const left = timeLeft(), box = $('#turnTimer');
-  if (left === null) { if (box.className) { box.className = ''; setHTML(box, ''); } return null; }
-  const s = Math.ceil(left / 1000);
-  box.className = 'on' + (s <= 10 ? ' low' : '') + (myTurn() ? ' mine' : '');
+  if (left === null) { if (box.className) { box.className = ''; box.dataset.act = ''; setHTML(box, ''); } return null; }
+  const s = Math.ceil(left / 1000), boss = NET.role !== 'client';
+  box.className = 'on' + (s <= 10 ? ' low' : '') + (myTurn() ? ' mine' : '') + (boss ? ' boss' : '');
+  box.dataset.act = boss ? 'timerToggle' : '';
+  box.title = boss ? 'Time left this turn. Click to turn the timer off.' : 'Time left this turn. Each build or trade adds 15 seconds.';
   setHTML(box, `${icon('clock')}<span>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`);
   return left;
 }
@@ -201,7 +203,9 @@ setInterval(() => {
 }, 250);
 
 function applyAct(seat, name, args) {
-  if (!G || G.phase === 'over' || seat === null || seat === undefined) return false;
+  if (!G || seat === null || seat === undefined) return false;
+  if (name === 'chat') return !!G.players[seat] && addChat(seat, args[0]); // anyone, any time, even after the game
+  if (G.phase === 'over') return false;
   if (name === 'discard') return !!G.pendingDiscards[seat] && discard(seat, cleanRes(args[0]));
   if (name === 'answerOffer') return !!G.offer && G.offer.to[G.offer.idx] === seat && answerOffer(!!args[0]);
   if (name === 'respond') {
@@ -216,7 +220,7 @@ function applyAct(seat, name, args) {
 }
 function act(name, ...args) {
   if (NET.role === 'client') { netSend({ t: 'act', name, args }); return; }
-  const seat = online() ? NET.seat : name === 'respond' ? +args[0] : actor();
+  const seat = online() ? NET.seat : name === 'respond' ? +args[0] : name === 'chat' ? viewer() : actor();
   applyAct(seat, name, args);
   render(true);
 }
@@ -406,10 +410,10 @@ function playerCard(p, vw) {
       <div class="pc-vp"><b>${over ? pub + hid : pub}${secret}</b><span>VP</span></div>
     </div>
     <div class="pc-stats">
-      <span title="Resource cards" class="${n > 7 ? 'hot' : ''}">${icon('cards')}<b>${n}</b></span>
-      <span title="Development cards">${icon('dev')}<b>${p.dev.length}</b></span>
-      <span title="Knights played">${icon('knight')}<b>${p.knights}</b></span>
-      <span title="Longest road">${icon('road')}<b>${p.lrLen}</b></span>
+      <span title="Resource cards in hand${n > 7 ? ': more than 7, so a 7 makes them discard half' : ''}" class="st-res ${n > 7 ? 'hot' : ''}">${icon('star')}<b>${n}</b></span>
+      <span title="Development cards in hand" class="st-dev">${icon('dev')}<b>${p.dev.length}</b></span>
+      <span title="Knights played" class="st-knight">${icon('knight')}<b>${p.knights}</b></span>
+      <span title="Longest road (segments)" class="st-road">${icon('road')}<b>${p.lrLen}</b></span>
     </div>
     ${badges ? `<div class="pc-badges">${badges}</div>` : ''}${pill ? `<div class="pc-trade">${pill}</div>` : ''}${turn}${cover}
   </div>`;
@@ -425,7 +429,14 @@ function renderSlots(vw) {
 function renderFeed(vw) {
   const box = $('#log');
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const ci = $('#chatIn');
+  ci.disabled = !!UI.preview;
+  ci.placeholder = UI.preview ? 'Chat opens when the game starts' : 'Chat: type and press Enter';
   box.innerHTML = G.log.slice(-160).map(e => {
+    if (e.chat !== undefined && G.players[e.chat]) {
+      const c = pc(e.chat);
+      return `<div class="le chat" style="--pc:${c.main}"><b class="pn" style="color:${c.text}">${esc(G.players[e.chat].name)}:</b> ${esc(e.t)}</div>`;
+    }
     const txt = e.p && e.w && e.w.includes(vw) ? e.p : e.t;
     return `<div class="le ${e.turn ? 'turn' : ''}">${fmt(txt)}</div>`;
   }).join('');
@@ -439,6 +450,54 @@ function renderBank() {
     <span class="chip" title="Development cards left">${icon('dev')}<b>${G.devDeck.length}</b></span></div>
     <div class="ptitle costs-t">Costs</div>
     <div class="costs">${cost('road', 'Road')}${cost('settlement', 'Settlement')}${cost('city', 'City')}${cost('dev', 'Dev card')}</div>`);
+}
+/* ---------- dice tracker: opens from the top bar, updates live for everyone ----------
+   Like a casino board: the last rolls, then every total with how often it came up, its share,
+   and the share fair dice give (the white line). HOT and COLD flag totals well off fair. */
+const DICE_WAYS = [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]; // ways to roll 2 through 12 with two dice
+function renderDiceStats() {
+  const box = $('#diceStats');
+  if (!UI.diceOpen || !G || UI.preview) { if (box.className) { box.className = ''; setHTML(box, ''); } return; }
+  const N = G.diceHist.reduce((a, b) => a + b, 0);
+  const last = (G.rolls || []).slice(-20).reverse();
+  const max = Math.max(1, ...G.diceHist.slice(2), ...DICE_WAYS.map(w => N * w / 36));
+  const rows = DICE_WAYS.map((w, i) => {
+    const n = i + 2, c = G.diceHist[n], p = w / 36;
+    const z = N ? (c - N * p) / Math.sqrt(N * p * (1 - p)) : 0;
+    const tag = N >= 12 && z >= 1.5 ? '<span class="ds-hot">HOT</span>' : N >= 12 && z <= -1.5 ? '<span class="ds-cold">COLD</span>' : '<span></span>';
+    return `<div class="ds-row ${n === 7 ? 'seven' : ''}" title="${n}: ${c} of ${N} rolls. Fair dice average ${(N * p).toFixed(1)}.">
+      <b class="ds-n">${n}</b><span class="ds-c">${c}</span>
+      <div class="ds-track"><i class="ds-bar" style="width:${(c / max * 100).toFixed(1)}%"></i>${N ? `<i class="ds-fair" style="left:${(N * p / max * 100).toFixed(1)}%"></i>` : ''}</div>
+      <span class="ds-pct">${N ? (c / N * 100).toFixed(1) + '%' : '-'}</span><span class="ds-fairpct">${(p * 100).toFixed(1)}%</span>${tag}</div>`;
+  }).join('');
+  const chips = last.map((s, i) => `<span class="ds-chip ${s === 7 ? 'seven' : s === 6 || s === 8 ? 'red' : ''} ${i === 0 ? 'newest' : ''}">${s}</span>`).join('');
+  // Fairness check on this game's rolls (chi-square against fair dice, Wilson-Hilferty p-value).
+  let verdict = `<span class="muted">Fairness check starts after 30 rolls (${N} so far).</span>`;
+  if (N >= 30) {
+    const chi = DICE_WAYS.reduce((s, w, i) => { const e = N * w / 36; return s + (G.diceHist[i + 2] - e) ** 2 / e; }, 0);
+    const z = (Math.cbrt(chi / 10) - (1 - 2 / 90)) / Math.sqrt(2 / 90);
+    const pv = 0.5 * erfc(z / Math.SQRT2);
+    verdict = pv >= 0.01 ? `<span class="ok">Fairness check: these ${N} rolls look normal for fair dice</span> <span class="muted">(p = ${pv.toFixed(2)}; anything above 0.01 is normal).</span>`
+      : `<span class="bad">Fairness check: an unusual run</span> <span class="muted">(p = ${pv.toFixed(3)}): fair dice do this in about 1 game in ${Math.round(1 / pv)}.</span>`;
+  }
+  const balanced = G.cfg.dice === 'balanced';
+  const mode = NET.role === 'client'
+    ? `<div class="ds-mode muted xs">${balanced ? 'Balanced dice: every combination once per 30 rolls, in random order.' : 'Real random dice: every roll independent.'} The host chooses.</div>`
+    : `<div class="ds-mode"><span class="muted xs">Dice</span>${seg('diceMode', balanced ? 1 : 0, [[0, 'Real random'], [1, 'Balanced']])}
+      <span class="muted xs">${balanced ? 'All 36 combinations once each before a reshuffle.' : 'Every roll independent, like real dice.'}</span></div>`;
+  box.className = 'show';
+  setHTML(box, `<div class="ds-head"><b>${icon('dice')}Dice tracker</b><span class="muted xs">${N} roll${N === 1 ? '' : 's'} this game</span><button class="tp-x" data-act="diceStats" title="Close (Esc)">${icon('close')}</button></div>
+    ${mode}
+    <div class="ds-last"><span class="ds-lbl">Last rolls</span>${chips || '<span class="muted xs">No rolls yet</span>'}</div>
+    <div class="ds-cols"><span>Roll</span><span>Times</span><span></span><span>Share</span><span>Fair</span><span></span></div>
+    ${rows}
+    <p class="xs ds-verdict">${verdict}</p>
+    <p class="muted xs ds-foot">White line: what fair dice average after ${N} roll${N === 1 ? '' : 's'}. HOT and COLD mark totals well above or below it; over a single game, swings like that are normal.</p>`);
+}
+function erfc(x) { // complementary error function (Numerical Recipes approximation, accurate to about 1e-7)
+  const t = 1 / (1 + 0.5 * Math.abs(x));
+  const y = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? y : 2 - y;
 }
 
 /* ---------- top bar ---------- */
@@ -491,7 +550,9 @@ function renderTop() {
       ? `<button class="chip room lost" data-act="rejoin">Disconnected. Rejoin</button>`
       : `<span class="chip room">${icon('link')}Room <b>${NET.code}</b></span>`;
   }
-  setHTML('#topRight', `${net}${speed}
+  const nRolls = G.diceHist.reduce((a, b) => a + b, 0);
+  const diceBtn = UI.preview ? '' : `<button class="btn ghost ${UI.diceOpen ? 'active' : ''}" data-act="diceStats" title="Dice tracker: every total and how often it came up">${icon('dice')}<b>${G.lastRoll ? G.lastRoll.sum : '-'}</b><span class="muted xs">${nRolls}</span></button>`;
+  setHTML('#topRight', `${net}${diceBtn}${speed}
     <button class="btn ghost icon" data-act="rules" title="Rules">${icon('help')}</button>
     <button class="btn ghost icon" data-act="fullscreen" title="Full screen (F)">${icon(document.fullscreenElement ? 'shrink' : 'expand')}</button>
     <button class="btn ghost" data-act="newgame">Menu</button>`);
@@ -546,7 +607,8 @@ function renderHand(vw) {
   const devs = Object.keys(DEV_NAME).filter(t => groups[t]).map(t => {
     const g = groups[t];
     const ok = vw === G.cur && myTurn() && canPlayDev(vw, t);
-    return `<button class="dcard d-${t} ${ok ? 'ready' : ''}" data-act="devcard" data-t="${t}" title="${esc(DEV_DESC[t])}">
+    const wait = g.fresh && t !== 'vp' && g.fresh === g.n ? ' Bought this turn: you can play it from your next turn.' : '';
+    return `<button class="dcard d-${t} ${ok ? 'ready' : ''}" data-act="devcard" data-t="${t}" title="${esc(DEV_DESC[t] + wait)}">
       ${icon(t === 'knight' ? 'knight' : t === 'vp' ? 'star' : 'dev')}<span class="dn">${DEV_NAME[t]}</span><span class="cnt">${g.n}</span>${g.fresh ? '<span class="new">New</span>' : ''}</button>`;
   }).join('');
   const label = humans().length > 1 && !online() && !isYou(vw) ? `${esc(p.name)}'s hand` : 'Your hand';
@@ -643,6 +705,14 @@ function tradePanelHTML() {
       <button class="btn ghost" data-act="tradeClear" ${nGive || nGet ? '' : 'disabled'}>Clear</button>
       <button class="btn" data-act="bankDo" ${bank.ok ? '' : 'disabled'}>${icon('bank')}Trade with bank</button>
       <button class="btn primary" data-act="offerPlayers" ${playersOk ? '' : 'disabled'}>${icon('trade')}Offer to players</button></div>`;
+}
+// A pop-up for chat from someone else, so nobody has to watch the log.
+function chatNews(vw) {
+  let top = 0, last = null;
+  for (const e of G.log) if (e.chat !== undefined && e.n > top) { top = e.n; last = e; }
+  if (UI.chatSeen === undefined || UI.chatSeen > top) { UI.chatSeen = top; return; }
+  if (top > UI.chatSeen && last && last.chat !== vw && G.players[last.chat]) toast(`${pname(last.chat)}: ${esc(last.t)}`, 3500);
+  UI.chatSeen = top;
 }
 // The moment someone answers your offer, say so in a pop-up (the panel and their card update too).
 function tradeNews(vw) {
@@ -922,7 +992,9 @@ function render(forceModal) {
   renderHand(vw);
   renderActions();
   renderTrade();
+  renderDiceStats();
   tradeNews(vw);
+  chatNews(vw);
   renderModal(forceModal);
   renderHot();
   timerTick();
@@ -962,7 +1034,7 @@ function clickEdge(e) {
 
 function defaultSetup() {
   return {
-    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan', timer: true,
+    n: 4, vp: 10, speed: 'normal', name: 'You', code: '', hostName: 'JohnCatan', timer: false,
     seats: [{ name: 'You', bot: false }, ...BOT_NAMES.slice(0, MAX_PLAYERS - 1).map(name => ({ name, bot: true }))],
   };
 }
@@ -970,7 +1042,9 @@ function defaultSetup() {
 function loadSetup() {
   const d = defaultSetup(), s = load(SETUP_KEY);
   if (!s || !Array.isArray(s.seats) || s.seats.length < 4) return d;
-  return { ...d, ...s, n: Math.min(MAX_PLAYERS, Math.max(3, +s.n || 4)), seats: d.seats.map((x, i) => s.seats[i] || x) };
+  const out = { ...d, ...s, n: Math.min(MAX_PLAYERS, Math.max(3, +s.n || 4)), seats: d.seats.map((x, i) => s.seats[i] || x) };
+  if (!s.timerChosen) out.timer = false; // the timer stays off until someone switches it on
+  return out;
 }
 /* ---------- board picker: the 50 fairest boards per size, or a shuffle ---------- */
 function kindFor(n) { return n >= 5 ? 'big' : 'std'; }
@@ -1016,7 +1090,7 @@ function resetUI() {
   Object.assign(UI, {
     mode: null, modal: null, modalKey: '', viewer: null, revealed: null, hideOver: false, preview: false,
     tradeOpen: false, give: emptyRes(), get: emptyRes(),
-    known: null, lastRollSeq: null, prevHand: null, prevDev: null, fails: 0,
+    known: null, lastRollSeq: null, prevHand: null, prevDev: null, fails: 0, chatSeen: undefined, prevResp: null,
   });
 }
 function saveSetup() { store(SETUP_KEY, UI.setup); }
@@ -1108,15 +1182,25 @@ const ACTS = {
     render(true);
   },
   boardPeek() { UI.peekFrom = UI.modal; UI.modal = 'peek'; render(true); },
+  diceStats() { UI.diceOpen = !UI.diceOpen; render(); },
+  diceMode(t) { // host or local game only
+    if (NET.role === 'client' || !G) return;
+    const balanced = t.dataset.v === '1';
+    if ((G.cfg.dice === 'balanced') === balanced) return;
+    G.cfg.dice = balanced ? 'balanced' : 'random';
+    G.diceDeck = null;
+    log(balanced ? 'Dice switched to balanced: every combination once each before a reshuffle.' : 'Dice switched to real random: every roll independent.');
+    render(true);
+  },
   // turn timer switches: in the menu, in the lobby, and for the host during the game
-  setTimer(t) { UI.setup.timer = t.dataset.v === '1'; saveSetup(); render(true); },
-  lobbyTimer(t) { NET.lobby.timer = t.dataset.v === '1'; UI.setup.timer = NET.lobby.timer; saveSetup(); broadcastLobby(); render(true); },
+  setTimer(t) { UI.setup.timer = t.dataset.v === '1'; UI.setup.timerChosen = true; saveSetup(); render(true); },
+  lobbyTimer(t) { NET.lobby.timer = t.dataset.v === '1'; UI.setup.timer = NET.lobby.timer; UI.setup.timerChosen = true; saveSetup(); broadcastLobby(); render(true); },
   timerToggle() {
     if (NET.role === 'client' || !G) return;
     G.timer = G.timer || {};
     G.timer.on = !G.timer.on;
     G.timer.sig = null; // a full minute from now when it comes on
-    UI.setup.timer = G.timer.on; saveSetup();
+    UI.setup.timer = G.timer.on; UI.setup.timerChosen = true; saveSetup();
     log(G.timer.on ? 'Turn timer on: 1:00 a turn, each build or trade adds 15 seconds.' : 'Turn timer off.');
     render(true);
   },
@@ -1236,6 +1320,13 @@ function bindEvents() {
     else if (f === 'speed') s.speed = v;
     else if (f === 'lobbyVp' && NET.lobby) { NET.lobby.vp = +v; broadcastLobby(); }
   };
+  $('#chatIn').addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter') return;
+    const v = ev.target.value.trim();
+    if (!v || !G || UI.preview) return;
+    act('chat', v);
+    ev.target.value = '';
+  });
   $('#modal').addEventListener('input', field);
   $('#modal').addEventListener('change', field);
   document.addEventListener('fullscreenchange', () => { if (G) renderTop(); });
@@ -1247,7 +1338,8 @@ function bindEvents() {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key.toLowerCase();
     if (k === 'escape') {
-      if (UI.mode) { UI.mode = null; render(); }
+      if (UI.diceOpen) { UI.diceOpen = false; render(); }
+      else if (UI.mode) { UI.mode = null; render(); }
       else if (UI.tradeOpen && !currentModal()) { UI.tradeOpen = false; render(); }
       else if (UI.modal === 'peek') ACTS.peekBack();
       else if (['dev', 'rules'].includes(UI.modal) || (UI.modal === 'newgame' && G && !UI.preview)) { UI.modal = null; render(true); }

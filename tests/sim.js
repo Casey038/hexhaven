@@ -64,17 +64,31 @@ let stuck = 0;
 const t0 = Date.now();
 for (let g = 0; g < N; g++) {
   const n = 3 + (g % 4);
-  const st = by[n] || (by[n] = { games: 0, turns: [], wins: Array(n).fill(0), sevens: 0, lr: 0, la: 0, buildSteps: 0, buildsBetweenTurns: 0 });
+  const st = by[n] || (by[n] = { games: 0, turns: [], wins: Array(n).fill(0), sevens: 0, lr: 0, la: 0, buildSteps: 0, buildsBetweenTurns: 0, devPlays: 0 });
   const players = [];
   for (let i = 0; i < n; i++) players.push({ name: 'B' + i, bot: true });
   A.newGame({ players, vpTarget: 10 });
   if (A.G.board !== (n >= 5 ? 'big' : 'std')) throw new Error('wrong board for ' + n + ' players');
   let steps = 0;
   while (A.G.phase !== 'over') {
-    const stage = A.G.stage, turn = A.G.turn, before = snap(A.G);
+    const stage = A.G.stage, turn = A.G.turn, cur = A.G.cur, before = snap(A.G);
+    const devBefore = A.G.players.map(p => p.dev.map(d => d.t + '@' + d.turn));
     const ok = A.botStep();
     if (!ok) { stuck++; console.log('STUCK', n, A.G.phase, A.G.stage, A.G.cur); break; }
     check(A.G);
+    // A development card may only be played on its owner's turn, from the turn after it was bought,
+    // and Victory Point cards are never played at all (they count by themselves).
+    A.G.players.forEach((p, i) => {
+      const gone = devBefore[i].slice();
+      p.dev.forEach(d => { const k = gone.indexOf(d.t + '@' + d.turn); if (k >= 0) gone.splice(k, 1); });
+      gone.forEach(x => {
+        const [t, bought] = x.split('@');
+        if (t === 'vp') throw new Error('a Victory Point card was played');
+        if (i !== cur) throw new Error('development card played outside its owner\'s turn');
+        if (+bought >= turn) throw new Error('development card played on the turn it was bought');
+        st.devPlays++;
+      });
+    });
     if (stage === 'special') {
       const after = snap(A.G);
       st.buildSteps++;
@@ -99,7 +113,7 @@ for (let g = 0; g < N; g++) {
 for (const n in by) {
   const s = by[n];
   s.turns.sort((a, b) => a - b);
-  console.log(`${n} players:`, { games: s.games, medianTurns: s.turns[s.turns.length >> 1], minTurns: s.turns[0], maxTurns: s.turns[s.turns.length - 1], wins: s.wins, lrGames: s.lr, laGames: s.la, buildPhaseSteps: s.buildSteps, buildsBetweenTurns: s.buildsBetweenTurns });
+  console.log(`${n} players:`, { games: s.games, medianTurns: s.turns[s.turns.length >> 1], minTurns: s.turns[0], maxTurns: s.turns[s.turns.length - 1], wins: s.wins, lrGames: s.lr, laGames: s.la, buildPhaseSteps: s.buildSteps, buildsBetweenTurns: s.buildsBetweenTurns, devCardsPlayed: s.devPlays });
 }
 for (const k of ['std', 'big']) {
   const T = A.TOPOS[k];

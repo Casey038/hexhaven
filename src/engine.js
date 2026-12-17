@@ -73,6 +73,18 @@ function randInt(n) { // uniform integer from 0 to n - 1
 }
 function rollDie() { return 1 + randInt(6); }
 
+// Optional balanced dice: like a deck of dice cards, all 36 combinations come up once each, in
+// random order, before a fresh shuffle (reshuffled with 6 left, so the end of a deck stays a surprise).
+// Short games then track the true odds closely. Off by default: every roll independent, like real dice.
+function drawBalanced() {
+  if (!Array.isArray(G.diceDeck) || G.diceDeck.length <= 6) {
+    const d = [];
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) d.push([a, b]);
+    G.diceDeck = shuffle(d);
+  }
+  return G.diceDeck.pop();
+}
+
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
     const j = randInt(i + 1);
@@ -174,6 +186,17 @@ let G = null;
 function log(text, priv, who) {
   G.log.push(priv ? { t: text, p: priv, w: who } : { t: text });
   if (G.log.length > 400) G.log.splice(0, G.log.length - 400);
+}
+
+// Table talk, kept in the log so it shows in order with the game. Shown exactly as typed (no word
+// filter; the page escapes it); only control characters are removed and length is capped.
+function addChat(pid, text) {
+  const t = String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+  if (!t) return false;
+  G.chatSeq = (G.chatSeq || 0) + 1;
+  G.log.push({ chat: pid, t, n: G.chatSeq });
+  if (G.log.length > 400) G.log.splice(0, G.log.length - 400);
+  return true;
 }
 
 function logTurn() {
@@ -618,6 +641,7 @@ function setupPlaceRoad(e) {
 /* ---------- Dice, production, robber ---------- */
 function rollDice(d1, d2) {
   if (G.phase !== 'main' || G.stage !== 'preroll') return false;
+  if (!d1 && !d2 && G.cfg.dice === 'balanced') [d1, d2] = drawBalanced();
   d1 = d1 || rollDie();
   d2 = d2 || rollDie();
   const s = d1 + d2;
@@ -625,6 +649,8 @@ function rollDice(d1, d2) {
   G.rolled = true;
   G.rollSeq++;
   G.diceHist[s]++;
+  (G.rolls = G.rolls || []).push(s); // recent totals for the dice tracker
+  if (G.rolls.length > 40) G.rolls.shift();
   G.lastRoll = { sum: s, by: G.cur };
   log(`{p${G.cur}} rolled ${s}.`);
   if (s === 7) {

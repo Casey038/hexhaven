@@ -160,8 +160,9 @@ function hostStart() {
 // What one remote player is allowed to see.
 function redact(state, seat) {
   const c = JSON.parse(JSON.stringify(state));
-  c.log = c.log.slice(-160).map(e => ({ t: e.p && e.w && e.w.includes(seat) ? e.p : e.t, turn: e.turn }));
+  c.log = c.log.slice(-160).map(e => ({ t: e.p && e.w && e.w.includes(seat) ? e.p : e.t, turn: e.turn, chat: e.chat, n: e.n }));
   c.devDeck = c.devDeck.map(() => '?');
+  delete c.diceDeck; // balanced dice: the order of upcoming rolls never leaves the host
   if (c.trade) delete c.trade.lack; // older games stored why someone declined; never send it
   if (c.timer && c.timer.deadline) c.timer.left = c.timer.deadline - Date.now(); // clocks differ between computers: send time left
   if (c.phase !== 'over') {
